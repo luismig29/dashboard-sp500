@@ -414,9 +414,12 @@ dl div,.nota,#leitura{background:#f0f6f8;padding:12px;border-radius:6px}dd{font-
 #leitura{font-variant-numeric:tabular-nums}select{font:inherit;padding:6px}svg text{font-size:13px}
 button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f6fb}#det tbody tr{cursor:auto}
 .prazo{display:block;width:fit-content;background:#dceef9;color:#164568;font-weight:650;white-space:nowrap;padding:3px 6px;border-radius:4px;margin-top:4px}
-.analiseVotos{width:252px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
-.analiseVotos svg{display:block;margin-bottom:4px}
-.analiseVotos svg text{font:12px system-ui,sans-serif;font-weight:inherit}
+#legendaVotos{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:0 0 10px;font-size:13px}
+#legendaVotos span{display:inline-flex;gap:6px;align-items:center}
+#legendaVotos i{width:11px;height:11px;border-radius:3px;box-shadow:inset 0 0 0 1px #0001}
+.analiseVotos{display:flex;align-items:center;gap:7px;width:161px;text-align:left;font-size:12px;font-variant-numeric:tabular-nums}
+.analiseVotos svg{display:block;flex:none}
+.analiseVotos svg text{font:10px system-ui,sans-serif;font-weight:inherit}
 .analiseVotos svg text[font-weight="700"]{font-weight:700}
 #tab .venda .analiseVotos svg *{background:transparent}
 .analiseVotos,#precoGraf svg{cursor:pointer}
@@ -429,12 +432,12 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <p><button id="lista">★ Lista fixa</button><button id="sel">Seleção + lista</button><button id="todos">Todas as ações</button>
 <input id=q placeholder="Procurar símbolo ou empresa"></p>
 <details><summary>Como interpretar a ordem e o potencial de lucro</summary>
-<p>A posição é calculada entre todas as ações analisadas do mesmo setor. A ordem é Compra forte, Compra, Manter e Venda. Em caso de empate contam a pontuação técnica, o rácio ganho/risco e o símbolo.</p>
+<p>As ações aparecem por potencial de lucro decrescente. A posição compara a ação com todas as do mesmo setor com alvo disponível. Em caso de empate contam a decisão, a pontuação técnica, o rácio ganho/risco e o símbolo. As ações sem alvo aparecem no fim, sem posição.</p>
 <p>Sete indicadores, tendência (±2) e formação gráfica (±2). Compra a partir de 3 pontos. Compra forte a partir de 7 com média dos analistas até 2 e pelo menos 10 opiniões. Manter entre −2 e 2. Venda abaixo de −2.</p>
 <p><b>Curto prazo (1 a 4 semanas)</b> exige pelo menos três sinais positivos entre EMA 20, oscilador 3−13, MACD e momento de 10 sessões, ou dois com OBV a subir. <b>Médio prazo (mais de 1 até 6 meses)</b> requer preço acima da SMA 50 e SMA 50 acima da SMA 200, ou uma formação de alta. <b>Ambos</b> significa que as duas regras se verificam. Estes horizontes são indicativos e não correspondem a prazos garantidos para atingir o alvo.</p>
-<p>As barras comparam o mês anterior com o atual. O total aparece no topo de cada barra e a legenda mostra as contagens por categoria. Um travessão indica dados indisponíveis. A coluna dos analistas indica a opinião mais votada no período atual e quantos analistas a escolheram em relação ao total das cinco categorias no mesmo período. Em caso de empate, mostra cada opinião empatada. A classificação automática continua a usar a média de consenso.</p>
+<p>As barras comparam o mês anterior com o atual. O total aparece no topo de cada barra. Passa o cursor sobre as barras para consultar as contagens por categoria. Um travessão indica dados indisponíveis. A coluna dos analistas indica a opinião mais votada no período atual e quantos analistas a escolheram em relação ao total das cinco categorias no mesmo período. Em caso de empate, mostra cada opinião empatada. A classificação automática continua a usar a média de consenso.</p>
 <p>Potencial bruto = (alvo técnico ÷ preço − 1) × 100. O alvo vem da formação ou do máximo das últimas 252 sessões disponíveis. Um máximo anterior pode estar acima do preço mesmo em Venda. Valores negativos indicam queda. O travessão indica dados insuficientes ou ausência de alvo. Sem prazo, custos, impostos ou efeito cambial. Não há garantia de lucro.</p>
-<p>A seleção reúne até 10 compras fortes por setor e todas as ações ★ da lista. Os totais incluem ações fora do índice. As comparações usam ETF setoriais dos EUA e rentabilidades em moeda local. Seleciona uma linha para ver os indicadores.</p></details><h2 id=tit></h2><div class=w id=tab></div><div id=det></div>
+<p>A seleção reúne até 10 compras fortes por setor, por ordem de potencial, e todas as ações ★ da lista. Os totais incluem ações fora do índice. As comparações usam ETF setoriais dos EUA e rentabilidades em moeda local. Seleciona uma linha para ver os indicadores.</p></details><h2 id=tit></h2><div id=legendaVotos></div><div class=w id=tab></div><div id=det></div>
 <script>const D=__RESUMO__;const $=i=>document.getElementById(i),e=x=>String(x??'—').replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),pc=x=>x==null?'—':`<span class=${x>=0?'p':'n'}>${x.toFixed(1)}%</span>`;
 $('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO · Todos os valores e sinais são fictícios.</b> ':'')+`Última sessão disponível: ${e(D.data)} · S&amp;P 500 no ano: ${pc(D.sp)}. Regras automáticas; não é aconselhamento financeiro.`;
 const estado=$('estado');
@@ -449,7 +452,9 @@ for(const id of ['lista','sel','todos'])$(id).onclick=()=>{D.pedido=id};
 $('tit').textContent='A carregar ações…';
 </script><script>Object.assign(D,__DADOS__);
 const ordem=['Compra forte','Compra','Manter','Venda','Sem dados'];
-const comparar=(a,b)=>ordem.indexOf(a.decisao)-ordem.indexOf(b.decisao)||b.pontos-a.pontos||(b.rr||0)-(a.rr||0)||a.t.localeCompare(b.t);
+const comparar=(a,b)=>
+ Number(Number.isFinite(b.potencial))-Number(Number.isFinite(a.potencial))||
+ (b.potencial??0)-(a.potencial??0)||ordem.indexOf(a.decisao)-ordem.indexOf(b.decisao)||b.pontos-a.pontos||(b.rr||0)-(a.rr||0)||a.t.localeCompare(b.t);
 const num=x=>x==null?'—':x.toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2});
 const pct=x=>x==null?'—':`<b class="${x<0?'n':'p'}">${x>0?'+':''}${num(x)}%</b>`;
 const lista=D.acoes.filter(a=>a.lista);
@@ -461,7 +466,8 @@ D.setores.forEach((s,i)=>{
  card.firstElementChild.textContent=setoresPT[s.nome];
  card.insertAdjacentHTML('beforeend',' · ★ '+lista.filter(a=>a.setor===s.nome).length);
  const grupo=D.acoes.filter(a=>a.setor===s.nome).sort(comparar);
- grupo.forEach((a,j)=>{a.pos=a.serie?j+1:null;a.selecionada=a.lista||(j<10&&a.decisao==='Compra forte')});
+ const fortes=new Set(grupo.filter(a=>a.decisao==='Compra forte').slice(0,10));
+ grupo.forEach((a,j)=>{a.pos=Number.isFinite(a.potencial)?j+1:null;a.selecionada=a.lista||fortes.has(a)});
 });
 const chave='sp500.watch.v1.'+(D.demo?'demo':'real');
 let watch=new Set();
@@ -539,37 +545,34 @@ function ficha(a){
  ${D.demo?'':`<p><a href="${url}profile/" target="_blank" rel="noopener">Perfil</a> · <a href="${url}financials/" target="_blank" rel="noopener">Demonstrações financeiras</a> · <a href="https://www.sec.gov/edgar/search/#/entityName=${t==='ASML.AS'?'ASML':t}" target="_blank" rel="noopener">Relatórios na SEC</a></p>`}`;
  $('ficha').showModal();$('ficha').scrollTop=0;
 }
+const coresVotos=['#16c59a','#a7c182','#f1cb54','#ff9351','#ff646c'];
+const nomesVotos=['Compra forte','Compra','Manter','Venda','Venda forte'];
+$('legendaVotos').innerHTML='<b>Analistas</b>'+nomesVotos.map((nome,i)=>'<span><i style="background:'+coresVotos[i]+'"></i>'+nome+'</span>').join('');
 function barras(a){
  const pares=[a.anterior,a.votos];
  const totais=pares.map(v=>v?v.reduce((s,n)=>s+n,0):0);
  const escala=Math.max(...totais);
  if(!escala)return '<small>Sem dados</small>';
- const cores=['#16c59a','#a7c182','#f1cb54','#ff9351','#ff646c'];
- const nomes=['Compra forte','Compra','Manter','Venda','Venda forte'];
+ const cores=coresVotos;
+ const nomes=nomesVotos;
  const meses=D.meses;
  const desc=pares.map((v,j)=>meses[j]+' '+(v?nomes.map((n,i)=>n+' '+v[i]).join(', '):'sem dados')).join('. ');
  const txt=(x,y,t,cor='#f5f8fb',al='middle',peso=500)=>`<text x="${x}" y="${y}" fill="${cor}" text-anchor="${al}" font-weight="${peso}">${t}</text>`;
- let svg='<rect width="252" height="120" rx="9" fill="#19232e"/>';
+ let svg='<rect width="66" height="64" rx="6" fill="#19232e"/>';
  pares.forEach((v,j)=>{
-  const x=8+j*35;
-  let y=95-72*totais[j]/escala;
-  svg+=txt(x+15,111,meses[j],'#dce6ed')+txt(x+15,y-6,v?totais[j]:'—','#fff','middle',700);
+  const x=7+j*29;
+  let y=49-35*totais[j]/escala;
+  svg+=txt(x+11.5,60,meses[j],'#dce6ed')+txt(x+11.5,y-3,v?totais[j]:'—','#fff','middle',700);
   if(!v)return;
   v.forEach((n,i)=>{
    if(!n)return;
-   const h=72*n/escala;
-   svg+=`<rect x="${x}" y="${y}" width="30" height="${h}" fill="${cores[i]}"/>`;
-   if(h>=15)svg+=txt(x+15,y+h/2+4,n,'#0c1720','middle',700);
+   const h=35*n/escala;
+   svg+=`<rect x="${x}" y="${y}" width="23" height="${h}" fill="${cores[i]}"/>`;
+   if(h>=13)svg+=txt(x+11.5,y+h/2+3.5,n,'#0c1720','middle',700);
    y+=h;
   });
  });
- svg+=txt(204,16,meses[0],'#c6d2dd')+txt(235,16,meses[1],'#c6d2dd');
- nomes.forEach((n,i)=>{
-  const y=34+i*18;
-  svg+=`<circle cx="87" cy="${y-4}" r="4.5" fill="${cores[i]}"/>`+txt(97,y,n,'#f5f8fb','start');
-  pares.forEach((v,j)=>svg+=txt(204+31*j,y,v?v[i]:'—',v&&v[i]?'#ffffff':'#9cadbc'));
- });
- return `<div class="analiseVotos" role="button" tabindex="0" aria-label="Empresa e notícias de ${e(a.t)}" title="Abrir empresa e notícias"><svg xmlns="http://www.w3.org/2000/svg" width="252" height="120" viewBox="0 0 252 120" role="img" aria-label="${e(desc)}"><title>${e(desc)}</title>${svg}</svg><div>${a.votos?consenso(a):'Mês atual sem dados'}</div></div>`;
+ return `<div class="analiseVotos" role="button" tabindex="0" aria-label="Empresa e notícias de ${e(a.t)}" title="${e(desc)} · Abrir empresa e notícias"><svg xmlns="http://www.w3.org/2000/svg" width="66" height="64" viewBox="0 0 66 64" role="img" aria-label="${e(desc)}"><title>${e(desc)}</title>${svg}</svg><div>${a.votos?consenso(a):'Mês atual sem dados'}</div></div>`;
 }
 function consenso(a){
  const v=a.votos;
@@ -588,7 +591,7 @@ function render(){
  $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compras fortes e lista',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length;
  if($('det').dataset)$('det').dataset.ativo='';
  $('det').innerHTML='';
- $('tab').innerHTML=l.length?'<table><thead><tr><th>☑<th>Pos. no setor<th>Ação<th>Setor<th>Decisão e prazo<th>Analistas<br><small>Opinião mais votada e evolução</small><th>Situação financeira<th>Pontos<th>Preço<th>Alvo<th>Potencial de lucro (%)<th>Formação<th>Tendência<th>G/R<th>No ano<th>Supera setor</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${e(a.pos)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(a.nome)}${a.indice?'':' · fora do índice'}</small><td>${setoresPT[a.setor]}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${barras(a)}<td>${etiqueta(a)}<td>${e(a.pontos)}<td>${num(a.preco)} ${a.moeda}<small>${e(a.data)}</small><td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td>${pct(a.potencial)}<td>${padrao(a)}<td>${e(a.tendencia)}<td>${num(a.rr)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
+ $('tab').innerHTML=l.length?'<table><thead><tr><th>☑<th>Pos. no setor<th>Ação<th aria-sort="descending">Potencial de lucro (%) ↓<th>Setor<th>Decisão e prazo<th>Analistas<br><small>Opinião mais votada</small><th>Situação financeira<th>Pontos<th>Preço<th>Alvo<th>Formação<th>Tendência<th>G/R<th>No ano<th>Supera setor</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${e(a.pos)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(a.nome)}${a.indice?'':' · fora do índice'}</small><td>${pct(a.potencial)}<td>${setoresPT[a.setor]}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${barras(a)}<td>${etiqueta(a)}<td>${e(a.pontos)}<td>${num(a.preco)} ${a.moeda}<small>${e(a.data)}</small><td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td>${padrao(a)}<td>${e(a.tendencia)}<td>${num(a.rr)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
  if(modo==='watch'&&!q){
   for(const t of watch)if(!D.acoes.some(a=>a.t===t)){
    const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>marcar(t,false);$('tab').appendChild(b)
