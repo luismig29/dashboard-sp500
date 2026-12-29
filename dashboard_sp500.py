@@ -859,6 +859,8 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 #fecharBusca{float:right;margin-left:8px}
 #resultadosYahoo button{margin:2px;text-align:left}
 #painelYahoo:has(#resultadosYahoo:empty),#memoria:empty{display:none}
+.sinoDec{background:transparent;color:#b45309;padding:0 3px;margin:0 0 0 4px;font-size:13px;line-height:1;vertical-align:middle;border-radius:4px}
+.sinoDec:hover{background:#fef3c7}
 @media(max-width:850px){.buscaTopo{width:100%}#painelYahoo{width:100%}}
 </style>
 <header class="topo"><h1>S&amp;P and All world indexes stocks analysis</h1><div class="buscaTopo"><input id=q type=search maxlength=100 placeholder="Nome da empresa ou ticker" aria-label="Pesquisar todas as ações"><button id=buscarYahoo title="Pesquisar no Yahoo Finance">Yahoo Finance</button><button id=ajudaTopo aria-haspopup="dialog">Ajuda</button>
@@ -881,7 +883,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <p>Cada setor mostra até 10 ações, primeiro as de Compra forte e depois as de Compra, pela ordem indicada. Os filtros de coluna combinam-se entre si e com os restantes filtros. A ordenação escolhida muda só a apresentação das linhas. Os valores em falta ficam no fim. O navegador guarda a ordem e os filtros de coluna. As caixas contam os sinais que passam nos filtros. As ações ★ da lista fixa aparecem sempre, mesmo fora das dez primeiras. A seta mede lugares ganhos ou perdidos entre todas as ações analisadas do setor, incluindo entradas e saídas. A sessão de referência segue o calendário do SPY. Os totais incluem ações fora do índice. YTD mede a variação desde o último fecho do ano anterior até à última sessão comum. Cada caixa compara os fechos ajustados do ETF setorial e do SPY, que acompanha o S&amp;P 500. A diferença é expressa em pontos percentuais (p.p.). A comparação de cada ação usa a rentabilidade na sua moeda local. Seleciona uma linha para ver os indicadores.</p></details></dialog><p id=info></p><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><h2 style="margin:8px 0">Setores</h2><div class=g id=sec></div>
 <button id=watch></button><small id=memoria role=status></small>
 <dialog id=ficha><form method=dialog><button>Fechar ×</button></form><div id=corpo></div></dialog>
-<h2 id=tit></h2><div class="guia"><span id=referencia></span>　<b class="subiu">↑ Subiu</b>　<b class="desceu">↓ Desceu</b>　= Manteve　— Sem comparação</div><div class="filtros"><div><div id=caps role="group" aria-label="Capitalizações, seleção múltipla"></div><small>Podes combinar várias categorias. Escolhe «Todas» para retirar o filtro.</small></div><label><input type="checkbox" id="minGR1" autocomplete="off"> Ganho/risco &gt; 1</label><label><input type="checkbox" id="minGR15" autocomplete="off"> Ganho/risco ≥ 1,5</label><label><input type="checkbox" id="minGR" autocomplete="off"> Ganho/risco ≥ 2</label>
+<h2 id=tit></h2><div class="guia"><span id=referencia></span>　<b class="subiu">↑ Subiu</b>　<b class="desceu">↓ Desceu</b>　= Manteve　— Sem comparação</div><div class="filtros"><div><div id=caps role="group" aria-label="Capitalizações, seleção múltipla"></div><small>Podes combinar várias categorias. Escolhe «Todas» para retirar o filtro.</small></div><label><input type="checkbox" id="minGR1" autocomplete="off" checked> Ganho/risco &gt; 1</label><label><input type="checkbox" id="minGR15" autocomplete="off"> Ganho/risco ≥ 1,5</label><label><input type="checkbox" id="minGR" autocomplete="off"> Ganho/risco ≥ 2</label>
 <select id=universo aria-label="Índice ou combinação de índices"><option value="msci+ftse100+600" selected>MSCI World (amostra) + FTSE 100 + S&amp;P 600</option><option value="todos">Todos os índices</option><option value="500">S&amp;P 500</option><option value="400">S&amp;P 400</option><option value="600">S&amp;P 600</option><option value="ftse100">FTSE 100</option><option value="msci">MSCI World (proxy)</option><option value="500+ftse100">S&amp;P 500 + FTSE 100</option><option value="500+msci">S&amp;P 500 + MSCI</option><option value="ftse100+msci">FTSE 100 + MSCI</option></select>
 <button id=limpar>Limpar filtros</button><small id=cobertura></small></div>
 <div class="controlo"><button id="exportar" disabled>Exportar CSV</button><div id=prioridades></div><button id=resetOrdem>Ordem inicial</button><details><summary>Filtrar colunas</summary>
@@ -996,6 +998,39 @@ function marcar(t,ativo){
  if(modo==='watch'&&!$('q').value.trim())render();
 }
 $('watch').onclick=()=>mostrar('watch');contador();
+const chaveSinos='sp500.sinos.lidos.v1.'+ambienteWatch;
+let sinosLidos=new Set();
+try{sinosLidos=new Set(JSON.parse(localStorage.getItem(chaveSinos)||'[]'))}catch{}
+const mapaAnterior=new Map(D.rankingAnterior.map(a=>[a.t,a]));
+function chaveAlteracao(a){
+ const ant=mapaAnterior.get(a.t);
+ if(!ant||!a.serie||!ant.decisao||ant.decisao===a.decisao||a.data!==D.sessao)return null;
+ return `${a.t}|${a.data}|${ant.decisao}->${a.decisao}`;
+}
+function temSinoAtivo(a){
+ if(!watch.has(a.t))return false;
+ const ch=chaveAlteracao(a);
+ return !!ch&&!sinosLidos.has(ch);
+}
+function justificarMudanca(ant,atual){
+ const partes=[];
+ if(Number.isFinite(ant.pontos)&&Number.isFinite(atual.pontos)&&ant.pontos!==atual.pontos){
+  const dif=atual.pontos-ant.pontos;
+  partes.push(`Pontuação passou de ${ant.pontos} para ${atual.pontos} (${dif>0?'+':''}${dif}).`);
+ }
+ if(ant.tendencia&&atual.tendencia&&ant.tendencia!==atual.tendencia){
+  partes.push(`Tendência mudou de ${ant.tendencia} para ${atual.tendencia}.`);
+ }
+ if(ant.formacao&&atual.formacao&&ant.formacao!==atual.formacao){
+  partes.push(`Formação gráfica: «${atual.formacao}» (antes «${ant.formacao}»).`);
+ }
+ if(!partes.length){
+  if(atual.decisao==='Compra forte')partes.push('Passou a cumprir também os critérios de consenso dos analistas.');
+  else if(ant.decisao==='Compra forte'&&atual.decisao==='Compra')partes.push('Deixou de cumprir os critérios de consenso dos analistas para Compra forte.');
+  else partes.push('Alteração de sinal face à sessão anterior.');
+ }
+ return partes.join(' ');
+}
 function variacao(x){
  return x==null?'—':(x>0?'+':'')+num(100*x)+'%';
 }
@@ -1107,7 +1142,7 @@ const colunas=[
  ['ytd','YTD (%)','num'],['supera','Supera setor','cat']];
 const config=new Map(colunas.map(c=>[c[0],c]));
 const chaveVista='sp500.vista.v2.'+(D.demo?'demo':'real');
-let criterios=[],condicoes=[],minimoGR=0;
+let criterios=[],condicoes=[],minimoGR=1;
 try{
  const v=JSON.parse(localStorage.getItem(chaveVista)||'{}');
  if([1,1.5,2].includes(v.minimoGR))minimoGR=v.minimoGR;
@@ -1339,7 +1374,7 @@ function render(){
  $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compra forte, compra e lista fixa',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length;
  if($('det').dataset)$('det').dataset.ativo='';
  $('det').innerHTML='';
- $('tab').innerHTML=l.length?'<table><colgroup><col style="width:2.000000%"><col style="width:4.000000%"><col style="width:8.095238%"><col style="width:5.619048%"><col style="width:3.619048%"><col style="width:5.047619%"><col style="width:6.190476%"><col style="width:7.428571%"><col style="width:3.523810%"><col style="width:4.857143%"><col style="width:5.047619%"><col style="width:4.476190%"><col style="width:4.476190%"><col style="width:6.857143%"><col style="width:6.095238%"><col style="width:4.000000%"><col style="width:4.380952%"><col style="width:5.619048%"><col style="width:4.476190%"><col style="width:4.190476%"></colgroup><thead><tr><th>☑</th>'+cabecalhos()+'</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):a.externa?' · Yahoo Finance':a.adicional?' · Análise adicional':' · Lista fixa'}</small>${a.externa?'<small>Externa · '+e(a.data)+'</small>':''}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${pts(a.pontos)}${a.serie?'<small class="notaPt">Indic. '+pts(a.ind.reduce((n,i)=>n+i[2],0))+'</small>':''}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${e(a.formacao)} ${a.serie?'<small>'+pts(a.pontosFormacao)+' pts</small>':''}<td>${barras(a)}<td>${num(a.rr)}<td>${pct(a.potencial)}<td class="campoCap">${capital(a)}<td>${num(a.preco)} ${a.moeda}<td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${a.avaliacao==='Subvalorizada'?'Subvaloriz.':e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${volumeDiario(a)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?(watch.size?'Nenhuma ação marcada corresponde aos filtros. Usa «Limpar filtros» para ver a lista completa.':'Marca uma ação em Todas as ações para a veres aqui.'):'Sem resultados.';
+ $('tab').innerHTML=l.length?'<table><colgroup><col style="width:2.000000%"><col style="width:4.000000%"><col style="width:8.095238%"><col style="width:5.619048%"><col style="width:3.619048%"><col style="width:5.047619%"><col style="width:6.190476%"><col style="width:7.428571%"><col style="width:3.523810%"><col style="width:4.857143%"><col style="width:5.047619%"><col style="width:4.476190%"><col style="width:4.476190%"><col style="width:6.857143%"><col style="width:6.095238%"><col style="width:4.000000%"><col style="width:4.380952%"><col style="width:5.619048%"><col style="width:4.476190%"><col style="width:4.190476%"></colgroup><thead><tr><th>☑</th>'+cabecalhos()+'</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):a.externa?' · Yahoo Finance':a.adicional?' · Análise adicional':' · Lista fixa'}</small>${a.externa?'<small>Externa · '+e(a.data)+'</small>':''}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${temSinoAtivo(a)?`<button type="button" class="sinoDec" data-sino="${e(a.t)}" title="Nova alteração de decisão" aria-label="Ver alteração de decisão de ${e(a.t)}">🔔</button>`:''}${prazo(a)}<td>${pts(a.pontos)}${a.serie?'<small class="notaPt">Indic. '+pts(a.ind.reduce((n,i)=>n+i[2],0))+'</small>':''}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${e(a.formacao)} ${a.serie?'<small>'+pts(a.pontosFormacao)+' pts</small>':''}<td>${barras(a)}<td>${num(a.rr)}<td>${pct(a.potencial)}<td class="campoCap">${capital(a)}<td>${num(a.preco)} ${a.moeda}<td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${a.avaliacao==='Subvalorizada'?'Subvaloriz.':e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${volumeDiario(a)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?(watch.size?'Nenhuma ação marcada corresponde aos filtros. Usa «Limpar filtros» para ver a lista completa.':'Marca uma ação em Todas as ações para a veres aqui.'):'Sem resultados.';
  if(modo==='watch'&&!q){
   for(const t of watch)if(!D.acoes.some(a=>a.t===t)){
    const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>marcar(t,false);$('tab').appendChild(b)
@@ -1352,6 +1387,22 @@ function render(){
   check.onchange=()=>marcar(t,check.checked);
   r.onclick=ev=>{
    if(ev.target.closest('td')===check.parentElement)return;
+   const btnSino=ev.target.closest('.sinoDec');
+   if(btnSino){
+    ev.stopPropagation();
+    const acao=D.acoes.find(x=>x.t===btnSino.dataset.sino);
+    const ant=mapaAnterior.get(acao.t);
+    const ch=chaveAlteracao(acao);
+    const texto=justificarMudanca(ant,acao);
+    $('corpo').innerHTML=`<small>${e(acao.t)} · Sessão ${e(acao.data)}</small><h2>${e(ant.decisao)} → ${e(acao.decisao)}</h2><p>${e(texto)}</p>`;
+    $('ficha').showModal();
+    if(ch){
+     sinosLidos.add(ch);
+     try{localStorage.setItem(chaveSinos,JSON.stringify([...sinosLidos].slice(-500)))}catch{}
+    }
+    btnSino.remove();
+    return;
+   }
    if(ev.target.closest('.campoFin,.campoCap,.analiseVotos'))ficha(D.acoes.find(a=>a.t===t));else detalhe(t)
   }
  }
@@ -1705,7 +1756,7 @@ def recuperar_sessao(html, data):
     linhas = [a for a in bloco["acoes"] if a.get("serie")]
     if not linhas or sum(a.get("data")==data for a in linhas)<=len(linhas)/2:
         return []
-    campos=("t","setor","data","decisao","prazo","votos","potencial","rrReal","ajustado")
+    campos=("t","setor","data","decisao","prazo","votos","potencial","rrReal","ajustado","pontos","tendencia","formacao")
     return [{k:a.get(k) for k in campos} for a in linhas]
 
 def comparar_sessoes(out, px, acoes):
@@ -1724,7 +1775,7 @@ def comparar_sessoes(out, px, acoes):
                 dec="Compra"
             pot=round(100*(b["alvo"]/b["preco"]-1),2) if b["alvo"] and b["preco"] else None
             registos.append(dict(t=a["t"],setor=a["setor"],data=b["data"],decisao=dec,
-                                 prazo=b["prazo"],votos=a.get("votos"),rrReal=b.get("rrReal"),ajustado=round(pot/b["atrPct"],2) if pot is not None and b.get("atrPct") else None,potencial=pot))
+                                 prazo=b["prazo"],votos=a.get("votos"),rrReal=b.get("rrReal"),ajustado=round(pot/b["atrPct"],2) if pot is not None and b.get("atrPct") else None,potencial=pot,pontos=b.get("pontos"),tendencia=b.get("tendencia"),formacao=b.get("formacao")))
         return hoje,anterior,registos
     try:
         if os.getenv("GITHUB_ACTIONS")=="true":
