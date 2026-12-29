@@ -534,9 +534,11 @@ function fracaoCompra(v){
 for(const a of D.acoes)a.apoio=fracaoCompra(a.votos);
 const nivelPrazo=a=>prazos.indexOf(a.prazo)<0?3:prazos.indexOf(a.prazo);
 const decrescente=(x,y)=>Number.isFinite(x)?(Number.isFinite(y)?y-x:-1):(Number.isFinite(y)?1:0);
+const scoreRR=a=>Number.isFinite(a.rrReal)&&a.rrReal>0?a.rrReal:-1;
+const scoreATR=a=>Number.isFinite(a.ajustado)?a.ajustado:-999;
 const comparar=(a,b)=>ordem.indexOf(a.decisao)-ordem.indexOf(b.decisao)||
- nivelPrazo(a)-nivelPrazo(b)||decrescente(a.apoio,b.apoio)||
- decrescente(a.potencial,b.potencial)||a.t.localeCompare(b.t);
+ decrescente(scoreRR(a),scoreRR(b))||decrescente(scoreATR(a),scoreATR(b))||
+ nivelPrazo(a)-nivelPrazo(b)||decrescente(a.apoio,b.apoio)||a.t.localeCompare(b.t);
 function apoioAnalistas(a){
  if(a.apoio==null)return '<b>—</b>';
  const v=a.votos;
@@ -697,11 +699,18 @@ function consenso(a){
  return lideres.map(nome=>'<b>'+nome+'</b>').join('<br>');
 }
 const colunas=[
- ['pos','Pos. no setor','num'],['t','Ação','texto'],['decisao','Decisão','cat'],['prazo','Prazo','cat'],
- ['apoio','Analistas (%)','num'],['potencial','Potencial de lucro (%)','num'],['capGrupo','Capitalização','cat'],
- ['rr','G/R','num'],['atrPct','ATR 14 (%)','num'],['ajustado','Potencial em ATR','num'],['vol20','Volume diário','num'],
- ['setor','Setor','cat'],['fin','Situação financeira','cat'],['pontos','Pontos','num'],['preco','Preço','num'],['alvo','Alvo','num'],
- ['formacao','Formação','cat'],['tendencia','Tendência','cat'],['ytd','YTD (%)','num'],['supera','Supera setor','cat']];
+ // Identificação & Ranking
+ ['pos','Pos. no setor','num'],['t','Ação','texto'],['setor','Setor','cat'],['capGrupo','Capitalização','cat'],
+ // Sinal & Horizonte
+ ['decisao','Decisão','cat'],['prazo','Prazo','cat'],['pontos','Pontos','num'],['tendencia','Tendência','cat'],['formacao','Formação','cat'],
+ // Preço, Alvo & Avaliação
+ ['preco','Preço','num'],['alvo','Alvo','num'],['potencial','Potencial de lucro (%)','num'],['avaliacao','Avaliação','cat'],['rr','G/R','num'],
+ // Risco & Liquidez
+ ['atrPct','ATR 14 (%)','num'],['ajustado','Potencial em ATR','num'],['vol20','Volume diário','num'],
+ // Fundamentos & Consenso
+ ['fin','Situação financeira','cat'],['apoio','Analistas (%)','num'],
+ // Performance Relativa
+ ['ytd','YTD (%)','num'],['supera','Supera setor','cat']];
 const config=new Map(colunas.map(c=>[c[0],c]));
 const chaveVista='sp500.vista.v2.'+(D.demo?'demo':'real');
 let criterios=[],condicoes=[],minimoGR=0;
@@ -726,6 +735,7 @@ function valorOrdenado(a,k){
  if(k==='decisao')return a.decisao==='Sem dados'?null:4-ordem.indexOf(a.decisao);
  if(k==='prazo')return a.prazo?3-nivelPrazo(a):null;
  if(k==='capGrupo')return a.capGrupo?5-caps.indexOf(a.capGrupo):null;
+ if(k==='avaliacao')return {'Subvalorizada':3,'Valor justo':2,'Sobrevalorizada':1}[a.avaliacao]??null;
  return campo(a,k)
 }
 function compararVista(a,b){
@@ -846,7 +856,7 @@ function csvTabela(linhas){
  const sim=x=>x?'Sim':'Não';
  const cab=['Watch List','Posição no setor','Variação diária da posição','Símbolo','Empresa','Lista fixa','Índice','Decisão','Prazo','Compra + Compra forte (%)','Opinião mais votada',
  ...D.meses.flatMap(m=>nomesVotos.map(n=>m+' · '+n)),
- 'Potencial de lucro (%)','Capitalização','Ganho/risco','ATR 14 (%)','Potencial em ATR','Volume diário médio (20 sessões)','Montante médio diário (20 sessões)','Setor','Situação financeira','Receitas · variação homóloga (%)','Alertas financeiros','Pontos','Preço','Moeda','Alvo','Origem do alvo','Formação','Tendência','YTD (%)','Supera setor'];
+ 'Potencial de lucro (%)','Avaliação','Upside consenso (%)','Capitalização','Ganho/risco','ATR 14 (%)','Potencial em ATR','Volume diário médio (20 sessões)','Montante médio diário (20 sessões)','Setor','Situação financeira','Receitas · variação homóloga (%)','Alertas financeiros','Pontos','Preço','Moeda','Alvo','Origem do alvo','Formação','Tendência','YTD (%)','Supera setor'];
  function celula(x){
   if(x==null)return '';
   if(typeof x==='number')return Number.isFinite(x)?String(x).replace('.',','):'';
@@ -862,7 +872,7 @@ function csvTabela(linhas){
   const lider=a.votos?nomesVotos.filter((n,i)=>a.votos[i]===Math.max(...a.votos)).join(' / '):'';
   return linha([sim(watch.has(a.t)),a.pos,dif,a.t,a.nome,sim(a.lista),a.origemIndice?'S&P '+a.origemIndice:'',a.decisao,a.prazo,percentual(a.apoio),lider,
     ...(a.anterior||Array(5).fill(null)),...(a.votos||Array(5).fill(null)),
-    a.potencial,a.capGrupo,a.rr,a.atrPct,a.ajustado,a.vol20,a.valor20,setoresPT[a.setor],a.fin.estado,percentual(a.fin.vendas),a.fin.riscos.length,a.pontos,a.preco,a.moeda,a.alvo,a.origem,a.formacao,a.tendencia,a.ytd,a.supera==null?null:sim(a.supera)])
+    a.potencial,a.avaliacao,a.upsideAnalistas,a.capGrupo,a.rr,a.atrPct,a.ajustado,a.vol20,a.valor20,setoresPT[a.setor],a.fin.estado,percentual(a.fin.vendas),a.fin.riscos.length,a.pontos,a.preco,a.moeda,a.alvo,a.origem,a.formacao,a.tendencia,a.ytd,a.supera==null?null:sim(a.supera)])
  });
  return String.fromCharCode(65279)+[linha(cab),...linhasTexto].join(String.fromCharCode(13,10))
 }
@@ -887,7 +897,7 @@ function render(){
  $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compra forte, compra e lista fixa',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length;
  if($('det').dataset)$('det').dataset.ativo='';
  $('det').innerHTML='';
- $('tab').innerHTML=l.length?'<table><thead><tr><th>☑</th>'+cabecalhos()+'</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(a.nome)}${a.indice?' · S&amp;P '+a.origemIndice:' · fora do índice'}</small><td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${barras(a)}<td>${pct(a.potencial)}<td>${capital(a)}<td>${num(a.rr)}<td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${liquidez(a)}<td>${setoresPT[a.setor]}<td class="campoFin">${etiqueta(a)}<td>${e(a.pontos)}<td>${num(a.preco)} ${a.moeda}<td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td>${e(a.formacao)}<td>${e(a.tendencia)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
+ $('tab').innerHTML=l.length?'<table><thead><tr><th>☑</th>'+cabecalhos()+'</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(a.nome)}${a.indice?' · S&amp;P '+a.origemIndice:' · fora do índice'}</small><td>${setoresPT[a.setor]}<td>${capital(a)}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${e(a.pontos)}<td>${e(a.tendencia)}<td>${e(a.formacao)}<td>${num(a.preco)} ${a.moeda}<td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td>${pct(a.potencial)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${num(a.rr)}<td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${liquidez(a)}<td class="campoFin">${etiqueta(a)}<td>${barras(a)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
  if(modo==='watch'&&!q){
   for(const t of watch)if(!D.acoes.some(a=>a.t===t)){
    const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>marcar(t,false);$('tab').appendChild(b)
@@ -1234,6 +1244,14 @@ def main():
         a["capUSD"]=round(valor*taxa) if valor and taxa and taxa>0 else None
         a["capGrupo"]=dimensao(a["capUSD"])
         a["ajustado"]=round(a["potencial"]/a["atrPct"],2) if a.get("potencial") is not None and a.get("atrPct") else None
+        alvo_a, preco_atual = a.get("alvoA"), a.get("preco")
+        if isinstance(alvo_a,(int,float)) and isinstance(preco_atual,(int,float)) and preco_atual>0:
+            upside=(alvo_a/preco_atual-1)*100
+            a["upsideAnalistas"]=round(upside,2)
+            a["avaliacao"]="Subvalorizada" if upside>=15 else "Sobrevalorizada" if upside<=-15 else "Valor justo"
+        else:
+            a["upsideAnalistas"]=None
+            a["avaliacao"]="Sem dados"
     avisar("Sem consenso disponível entre as ações consultadas",
            [a["t"] for a in acoes if a["pontos"] >= 3 and a.get("media") is None])
     _,sp,_ = comparar_ytd(px.get("SPY"),px.get("SPY"))
