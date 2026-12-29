@@ -6,6 +6,38 @@ import numpy as np, pandas as pd
 DEMO = "--demo" in sys.argv
 ETF = {"Energy":"XLE","Materials":"XLB","Industrials":"XLI","Consumer Discretionary":"XLY","Consumer Staples":"XLP","Health Care":"XLV","Financials":"XLF","Information Technology":"XLK","Communication Services":"XLC","Utilities":"XLU","Real Estate":"XLRE"}
 
+# Lista fixa. A classificação do índice prevalece sobre o setor de referência.
+LISTA = {
+    "NVDA": ('NVIDIA Corporation', 'Information Technology'),
+    "TSM": ('Taiwan Semiconductor Manufacturing', 'Information Technology'),
+    "SNDK": ('SanDisk Corporation', 'Information Technology'),
+    "AMAT": ('Applied Materials Inc', 'Information Technology'),
+    "GOOGL": ('Alphabet Inc Class A', 'Communication Services'),
+    "AMZN": ('Amazon.com Inc', 'Consumer Discretionary'),
+    "SKHY": ('SK hynix Inc', 'Information Technology'),
+    "META": ('Meta Platforms Inc', 'Communication Services'),
+    "ASML.AS": ('ASML Holding NV', 'Information Technology'),
+    "AVGO": ('Broadcom Inc', 'Information Technology'),
+    "PANW": ('Palo Alto Networks Inc', 'Information Technology'),
+    "TGT": ('Target Corporation', 'Consumer Staples'),
+    "MU": ('Micron Technology Inc', 'Information Technology'),
+    "VRT": ('Vertiv Holdings Co', 'Industrials'),
+    "MRVL": ('Marvell Technology Inc', 'Information Technology'),
+    "IREN": ('IREN Ltd', 'Financials'),
+    "GLW": ('Corning Incorporated', 'Information Technology'),
+    "LITE": ('Lumentum Holdings Inc', 'Information Technology'),
+    "VST": ('Vistra Energy Corp', 'Utilities'),
+    "IONQ": ('IONQ Inc', 'Information Technology'),
+    "QBTS": ('D Wave Quantum Inc', 'Information Technology'),
+    "RGTI": ('Rigetti Computing Inc', 'Information Technology'),
+    "PLTR": ('Palantir Technologies Inc', 'Information Technology'),
+    "HOOD": ('Robinhood Markets Inc', 'Financials'),
+    "LRCX": ('Lam Research Corp', 'Information Technology'),
+    "TER": ('Teradyne Inc', 'Information Technology'),
+    "INTC": ('Intel Corporation', 'Information Technology'),
+    "IBM": ('International Business Machines', 'Information Technology'),
+}
+
 def empresas():
     if DEMO:
         return pd.DataFrame([(f"D{i:03d}", f"Empresa fictícia {i}", list(ETF)[i % 11]) for i in range(220)], columns=["Symbol","Security","GICS Sector"])
@@ -99,6 +131,37 @@ def formacao(c, h, l):
         if st < -.01 and sf > .01: return "Triângulo simétrico", 0, None
     return "Sem formação clara", 0, None
 
+def linhas_formacao(h,l,nome):
+    h,l=h[-120:],l[-120:]
+    T,F=pivots(h),pivots(l,maior=False)
+    fim=len(h)-1
+    def linha(idx,arr):
+        return [[int(i-fim),round(float(arr[i]),3)] for i in idx]
+    def horizontal(inicio,x):
+        return [[inicio-fim,round(float(x),3)],[0,round(float(x),3)]]
+    if nome.startswith("Triângulo"):
+        return [linha(T[-2:],h),linha(F[-2:],l)]
+    if "retângulo" in nome:
+        return [horizontal(fim-40,max(h[-41:-1])),horizontal(fim-40,min(l[-41:-1]))]
+    if nome=="Sem formação clara": return []
+    alta=nome.startswith(("Fundo","OCO"))
+    indices=(F if alta else T)[-3 if nome.startswith(("Ombro","OCO")) else -2:]
+    forca,base=(l,h) if alta else (h,l)
+    meio=max if alta else min
+    extremos=linha(indices,forca)
+    curva=[extremos[0]]
+    for j,(u,v) in enumerate(zip(indices,indices[1:])):
+        k=u+int((np.argmax if alta else np.argmin)(base[u:v+1]))
+        curva+=linha([k],base)+[extremos[j+1]]
+    return [curva,horizontal(indices[0],meio(base[indices[0]:indices[-1]+1]))]
+
+def horizonte(ind,tend,s):
+    # Atribuição descritiva do horizonte, independente do consenso.
+    positivos = sum(i[2]>0 for i in ind[:4])
+    curto = positivos>=3 or (positivos==2 and ind[6][2]>0)
+    medio = tend=="Alta" or s>0
+    return "Ambos" if curto and medio else "Curto prazo" if curto else "Médio prazo" if medio else None
+
 def analisar(df):
     c, h, l, v = df.Close, df.High, df.Low, df.Volume
     p = c.iloc[-1]; m50 = c.rolling(50).mean().iloc[-1]; m200 = c.rolling(200).mean().iloc[-1]
@@ -123,47 +186,351 @@ def analisar(df):
     nome, s, alvo = formacao(c.values, h.values, l.values)
     pontos = sum(x[2] for x in ind) + {"Alta":2,"Lateral":0,"Baixa":-2}[tend] + 2*s
     dec = "Compra forte" if pontos>=7 else "Compra" if pontos>=3 else "Manter" if pontos>=-2 else "Venda"
-    if alvo is None or (s>0 and alvo<=p):
+    if alvo is None:
         alvo = h.iloc[-252:].max(); origem = "máximo de 52 semanas"
         if alvo <= p*1.02: alvo, origem = None, "sem alvo (em máximos)"
     else: origem = "altura da formação"
+    if alvo is not None and (alvo <= 0 or (s < 0 and alvo >= p) or (s > 0 and alvo <= p)):
+        alvo, origem = None, "projeção inválida ou já atingida"
     stop = l.iloc[-20:].min()*.99
     rr = (alvo-p)/(p-stop) if alvo and alvo>p>stop else None
     ano = c[c.index.year < c.index[-1].year]
     f = lambda x: None if x is None or pd.isna(x) else round(float(x),2)
-    return dict(preco=f(p), tendencia=tend, formacao=nome, alvo=f(alvo), origem=origem, stop=f(stop), rr=f(rr),
+    series = [c, c.ewm(span=20,adjust=False).mean(),c.rolling(50).mean(),c.rolling(200).mean(),
+              macd,sinal,rsi,K,D,v/1e6,obv/1e6,c.rolling(3).mean()-c.rolling(13).mean(),c.diff(10)]
+    graf = [c.index.strftime("%Y-%m-%d").tolist()]+[
+        [x if np.isfinite(x) else None for x in z.round(4).tolist()] for z in series]
+    return dict(prazo=horizonte(ind,tend,s) if pontos>=3 else None, graf=graf, linhas=linhas_formacao(h.values,l.values,nome), preco=f(p), tendencia=tend, formacao=nome, alvo=f(alvo), origem=origem, stop=f(stop), rr=f(rr),
         pontos=int(pontos), tecnica=dec, ind=ind, ytd=f((p/ano.iloc[-1]-1)*100) if len(ano) else None,
-        m50=f(m50), m200=f(m200), serie=[f(x) for x in c.iloc[-120:]], data=str(c.index[-1].date()))
+        m50=f(m50), m200=f(m200), serie=True, data=str(c.index[-1].date()))
 
-def analistas(a):
-    if a["pontos"] < 3: return
-    try:
-        if DEMO: i = {"recommendationMean":1.3+(hash(a["t"])%15)/10, "numberOfAnalystOpinions":20, "targetMeanPrice":a["preco"]*1.15}
-        else:
-            import yfinance as yf; i = yf.Ticker(a["t"]).info
-        a.update(media=i.get("recommendationMean"), n=i.get("numberOfAnalystOpinions"), alvoA=i.get("targetMeanPrice"))
-    except Exception as e: print("Sem dados de analistas:", a["t"], e)
+def resumo_financeiro(i, setor):
+    """Leitura descritiva, sem alterar o sinal técnico."""
+    def val(k):
+        x = i.get(k)
+        return float(x) if isinstance(x,(int,float)) and np.isfinite(x) else None
+    receita, lucro = val("totalRevenue"), val("netIncomeToCommon")
+    vendas, resultados = val("revenueGrowth"), val("earningsQuarterlyGrowth")
+    caixa, divida, liquidez = val("operatingCashflow"), val("debtToEquity"), val("currentRatio")
+    especial = setor in ("Financials","Real Estate")
+    margem = lucro/receita if receita and receita>0 and lucro is not None else None
+    riscos = []
+    if lucro is not None and lucro < 0: riscos.append("Prejuízo nos últimos 12 meses.")
+    if vendas is not None and vendas < 0: riscos.append("Queda homóloga das receitas trimestrais.")
+    if resultados is not None and resultados < 0: riscos.append("Variação homóloga negativa dos resultados trimestrais.")
+    if not especial:
+        if caixa is not None and caixa < 0: riscos.append("A atividade operacional consumiu caixa nos últimos 12 meses.")
+        if divida is not None and (divida>200 or divida<0): riscos.append("Confirmar o endividamento e o valor dos capitais próprios no balanço.")
+        if liquidez is not None and liquidez<1: riscos.append("O ativo corrente é inferior ao passivo corrente. Verificar a capacidade de pagamento a curto prazo.")
+    if lucro is not None and lucro<0: estado = "Prejuízo"
+    elif lucro is None or receita is None or receita<=0: estado = "Dados insuficientes"
+    elif lucro == 0: estado = "Resultado nulo"
+    elif riscos: estado = "Lucro com alertas"
+    elif vendas is None or resultados is None or (not especial and caixa is None): estado = "Lucro · dados parciais"
+    elif vendas>0 and resultados>0 and (especial or caixa>0): estado = "Lucro e crescimento"
+    else: estado = "Com lucro"
+    data = val("mostRecentQuarter")
+    trimestre = dt.datetime.fromtimestamp(data,dt.timezone.utc).strftime("%d/%m/%Y") if data and 0<data<4102444800 else None
+    perfil = ' '.join(str(i.get("longBusinessSummary") or '').split())
+    return dict(estado=estado, receita=receita, lucro=lucro, margem=margem, vendas=vendas,
+                resultados=resultados, caixa=caixa, divida=divida, liquidez=liquidez, especial=especial,
+                riscos=riscos, moeda=i.get("financialCurrency"), trimestre=trimestre,
+                atividade=i.get("industry"), perfil=perfil[:950]+("…" if len(perfil)>950 else ""))
+
+def enriquecer(acoes):
+    import math
+    if not DEMO:
+        import yfinance as yf
+    limites = 0
+    for a in sorted(acoes,key=lambda a:(not a["lista"],-a.get("pontos",-99))):
+        t = a["t"]
+        i = {}
+        if DEMO:
+            j = sum(map(ord,t))%5
+            if j != 4:
+                i = dict(totalRevenue=12e9,netIncomeToCommon=[-1,1,2,3][j]*1e9,
+                    operatingCashflow=(j-0.5)*1e9,financialCurrency=a["moeda"],
+                    revenueGrowth=[-.1,-.03,.07,.2][j],earningsQuarterlyGrowth=[None,-.1,.04,.23][j],
+                    debtToEquity=[240,110,65,40][j],currentRatio=[.6,1.1,1.5,2][j],
+                    mostRecentQuarter=1790726400, industry="Exemplo fictício",
+                    longBusinessSummary="Exemplo de demonstração. Os valores e a atividade apresentados são fictícios.",
+                    recommendationMean=1.3+j*.4,numberOfAnalystOpinions=20,
+                    targetMeanPrice=(a.get("preco") or 0)*1.15)
+        elif limites<3:
+            try:
+                i = yf.Ticker(t).info or {}
+                limites = 0
+            except Exception as exc:
+                print("Perfil indisponível:",t,type(exc).__name__,flush=True)
+                if "RateLimit" in type(exc).__name__ or "429" in str(exc):
+                    limites += 1
+                    if limites<3: time.sleep(10*limites)
+        a["fin"] = resumo_financeiro(i,a["setor"])
+        for chave, campo in (("media","recommendationMean"),("n","numberOfAnalystOpinions"),("alvoA","targetMeanPrice")):
+            x = i.get(campo)
+            if isinstance(x,(float,int)) and math.isfinite(x) and x>0: a[chave]=x
+    return limites>=3
 
 HTML = """<!doctype html><html lang=pt><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>S&P 500 técnico</title>
 <style>body{font:14px system-ui;margin:0;padding:16px;background:#f4f7f8;color:#112c43}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 .c{background:#fff;border-radius:8px;padding:12px;cursor:pointer;border:2px solid transparent}.c:hover{border-color:#00746c}table{width:100%;border-collapse:collapse;background:#fff}
-td,th{padding:6px;border-bottom:1px solid #dde5e8;text-align:left}tbody tr{cursor:pointer}.w{overflow-x:auto}.p{color:#00746c}.n{color:#b44130}input{padding:8px;margin:10px 0}</style>
-<h1>S&amp;P 500 · análise técnica</h1><p id=info></p><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><div class=g id=sec></div><input id=q placeholder="Procurar ticker"><h2 id=tit></h2><div class=w id=tab></div><div id=det></div>
+td,th{padding:6px;border-bottom:1px solid #dde5e8;text-align:left}tbody tr{cursor:pointer}.w{overflow-x:auto}.p{color:#00746c}.n{color:#b44130}input{padding:8px;margin:10px 0}button,.c{cursor:pointer;font:inherit}button{background:#124257;color:white;border:0;padding:10px;border-radius:6px;margin:4px}
+th{background:#13354a;color:white}td,th{padding:10px 7px}tr.venda,tr.venda *{background:#fff0ef;color:#af1823}
+tbody tr:hover{outline:2px solid #317e80;outline-offset:-2px}.fav{color:#995700}small{display:block;font-size:12px}td:nth-child(2){min-width:145px}
+summary{cursor:pointer;color:#075663}#det{scroll-margin:14px}#q{width:210px}h1{margin:0}#tab{max-height:74vh}thead{position:sticky;top:0}
+
+#watch{background:#113c58;color:white;text-align:left;margin:0}#watch:hover{background:#125e68}
+#tab input{height:19px;width:19px;cursor:pointer;accent-color:#00746c}
+#tab .saude{margin:0;background:#edf3f6;color:#173953;font-weight:650;padding:8px;text-align:left;min-width:147px}
+#tab .saude.bom{background:#e0f6eb;color:#006550}#tab .saude.risco,#tab .venda .saude{background:#ffeded;color:#a82c28}
+#tab .venda .saude *{color:inherit;background:inherit}#tab .saude small{font-weight:400}
+#tab .saude:hover{text-decoration:underline}#tab td:nth-child(2){min-width:0}#tab td:nth-child(3){min-width:135px}
+#det:not(:empty),dialog{background:white;padding:20px;border-radius:14px;margin:20px auto;max-width:1080px;color:#16354c}
+dialog{margin:auto;border:0;width:min(86vw,720px);max-height:84vh;line-height:1.55}dialog::backdrop{background:#071e35aa}
+dialog form{position:sticky;top:0;float:right}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+dl div,.nota,#leitura{background:#f0f6f8;padding:12px;border-radius:6px}dd{font-weight:bold;font-size:17px;margin:0}
+#leitura{font-variant-numeric:tabular-nums}select{font:inherit;padding:6px}svg text{font-size:13px}
+button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f6fb}#det tbody tr{cursor:auto}
+.prazo{display:block;width:fit-content;background:#dceef9;color:#164568;font-weight:650;white-space:nowrap;padding:3px 6px;border-radius:4px;margin-top:4px}
+</style>
+<h1>S&amp;P 500 e lista de acompanhamento</h1><p id=info></p><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><div class=g id=sec></div>
+<button id=watch></button><small id=memoria>Marca a caixa de uma ação para a guardar na Watch List neste navegador. A estrela identifica a lista fixa. Clica na empresa para abrir o gráfico ou na situação financeira para consultar os riscos.</small>
+<dialog id=ficha><form method=dialog><button>Fechar ×</button></form><div id=corpo></div></dialog>
+<p><button id="lista">★ Lista fixa</button><button id="sel">Seleção + lista</button><button id="todos">Todas as ações</button>
+<input id=q placeholder="Procurar símbolo ou empresa"></p>
+<details><summary>Como interpretar a ordem e o potencial de lucro</summary>
+<p>A posição é calculada entre todas as ações analisadas do mesmo setor. A ordem é Compra forte, Compra, Manter e Venda. Em caso de empate contam a pontuação técnica, o rácio ganho/risco e o símbolo.</p>
+<p>Sete indicadores, tendência (±2) e formação gráfica (±2). Compra a partir de 3 pontos. Compra forte a partir de 7 com média dos analistas até 2 e pelo menos 10 opiniões. Manter entre −2 e 2. Venda abaixo de −2.</p>
+<p><b>Curto prazo (1 a 4 semanas)</b> exige pelo menos três sinais positivos entre EMA 20, oscilador 3−13, MACD e momento de 10 sessões, ou dois com OBV a subir. <b>Médio prazo (mais de 1 até 6 meses)</b> requer preço acima da SMA 50 e SMA 50 acima da SMA 200, ou uma formação de alta. <b>Ambos</b> significa que as duas regras se verificam. Estes horizontes são indicativos e não correspondem a prazos garantidos para atingir o alvo.</p>
+<p>Potencial bruto = (alvo técnico ÷ preço − 1) × 100. O alvo vem da formação ou do máximo das últimas 252 sessões disponíveis. Um máximo anterior pode estar acima do preço mesmo em Venda. Valores negativos indicam queda. O travessão indica dados insuficientes ou ausência de alvo. Sem prazo, custos, impostos ou efeito cambial. Não há garantia de lucro.</p>
+<p>A seleção reúne até 10 compras fortes por setor e todas as ações ★ da lista. Os totais incluem ações fora do índice. As comparações usam ETF setoriais dos EUA e rentabilidades em moeda local. Seleciona uma linha para ver os indicadores.</p></details><h2 id=tit></h2><div class=w id=tab></div><div id=det></div>
 <script>const D=__DADOS__;const $=i=>document.getElementById(i),e=x=>String(x??'—').replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),pc=x=>x==null?'—':`<span class=${x>=0?'p':'n'}>${x.toFixed(1)}%</span>`;
-$('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO: dados fictícios.</b> ':'')+`Última sessão disponível: ${e(D.data)} · S&amp;P 500 no ano: ${pc(D.sp)}. Regras automáticas; não é aconselhamento financeiro.`;
+$('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO · Todos os valores e sinais são fictícios.</b> ':'')+`Última sessão disponível: ${e(D.data)} · S&amp;P 500 no ano: ${pc(D.sp)}. Regras automáticas; não é aconselhamento financeiro.`;
 const estado=$('estado');
-estado.innerHTML='<b>'+D.acoes.length+' de '+D.total+' ações analisadas</b> · Gerado em '+e(D.gerado)+'<br>'+
+estado.innerHTML='<b>'+D.analisadas+' de '+D.total+' ações analisadas</b> · Gerado em '+e(D.gerado)+'<br>'+
 D.avisos.map(x=>'<span class=n>'+e(x)+'</span>').join('<br>');
-for(const s of D.setores){const d=document.createElement('div');d.className='c';d.innerHTML=`<b>${e(s.nome)}</b><br>Setor no ano: ${pc(s.ytd)}<br>Contra o S&amp;P: ${pc(s.rel)}<br>${s.batem==null?'Comparação indisponível':s.batem+' ações superam o setor'}<br>${s.fortes} compras fortes`;d.onclick=()=>top10(s.nome);$('sec').appendChild(d)}
-function tabela(l,t){$('tit').textContent=t;$('det').innerHTML='';$('tab').innerHTML=l.length?'<table><thead><tr><th>#<th>Ação<th>Preço<th>No ano<th>Supera setor<th>Tendência<th>Formação<th>Alvo<th>G/R<th>Analistas<th>Decisão</tr></thead><tbody>'+l.map((a,i)=>`<tr data-t="${e(a.t)}"><td>${i+1}<td><b>${e(a.t)}</b> ${e(a.nome)}<td>${a.preco}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}<td>${a.tendencia}<td>${a.formacao}<td>${e(a.alvo)}<td>${e(a.rr)}<td>${a.media?a.media.toFixed(2)+' ('+e(a.n)+')':'—'}<td><b>${a.decisao}</b>`).join('')+'</tbody></table>':'Nenhuma ação cumpre os critérios hoje.';
-for(const r of document.querySelectorAll('tbody tr'))r.onclick=()=>detalhe(r.dataset.t)}
-function top10(s){const l=D.acoes.filter(a=>a.setor==s&&a.decisao=='Compra forte').sort((a,b)=>b.pontos-a.pontos||a.media-b.media||(b.rr||0)-(a.rr||0)).slice(0,10);tabela(l,`${s}: compras fortes (${l.length} de 10)`)}
-function detalhe(t){const a=D.acoes.find(x=>x.t==t),v=a.serie,mn=Math.min(...v),mx=Math.max(...v),pts=v.map((y,i)=>`${i*5},${150-(y-mn)/(mx-mn||1)*140}`).join(' ');
-$('det').innerHTML=`<h2>${e(a.t)} · ${a.decisao} (${a.pontos} pontos)</h2><svg viewBox="0 0 600 160" style="width:100%;background:#fff"><polyline fill=none stroke="#112c43" stroke-width=2 points="${pts}"/></svg><p>Sessão de ${e(a.data)} · Tendência ${a.tendencia} (média 50: ${e(a.m50)}; média 200: ${e(a.m200)}). ${a.formacao}. Alvo ${e(a.alvo)} (${a.origem}); stop ${a.stop}; ganho/risco ${e(a.rr)}. Alvo médio dos analistas: ${e(a.alvoA&&a.alvoA.toFixed(2))}. <a target=_blank href="https://finance.yahoo.com/quote/${e(a.t)}/analysis">Ver analistas</a></p><table>`+a.ind.map(i=>`<tr><td>${i[0]}<td>${i[1]}<td class=${i[2]<0?'n':'p'}>${i[2]>0?'Favorável':i[2]<0?'Desfavorável':'Neutro'}`).join('')+'</table>';$('det').scrollIntoView()}
-$('q').oninput=ev=>{const v=ev.target.value.toUpperCase();v&&tabela(D.acoes.filter(a=>a.t.startsWith(v)).slice(0,30),'Pesquisa')};</script>"""
+for(const s of D.setores){const d=document.createElement('div');d.className='c';d.innerHTML=`<b>${e(s.nome)}</b><br>Setor no ano: ${pc(s.ytd)}<br>Contra o S&amp;P: ${pc(s.rel)}<br>${s.batem==null?'Comparação indisponível':s.batem+' ações superam o setor'}<br>${s.fortes} compras fortes`;d.onclick=()=>mostrar(s.nome);$('sec').appendChild(d)}
+const setoresPT={'Information Technology':'Tecnologia','Energy':'Energia','Materials':'Materiais','Industrials':'Indústria','Consumer Discretionary':'Consumo discricionário','Consumer Staples':'Consumo básico','Health Care':'Saúde','Financials':'Finanças','Communication Services':'Comunicações','Utilities':'Serviços públicos','Real Estate':'Imobiliário'};
+const ordem=['Compra forte','Compra','Manter','Venda','Sem dados'];
+const comparar=(a,b)=>ordem.indexOf(a.decisao)-ordem.indexOf(b.decisao)||b.pontos-a.pontos||(b.rr||0)-(a.rr||0)||a.t.localeCompare(b.t);
+const num=x=>x==null?'—':x.toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct=x=>x==null?'—':`<b class="${x<0?'n':'p'}">${x>0?'+':''}${num(x)}%</b>`;
+const lista=D.acoes.filter(a=>a.lista);
+$('lista').textContent+=' ('+lista.length+')';
+let modo;
+for(const id of ['lista','sel','todos'])$(id).onclick=()=>mostrar(id);
+D.setores.forEach((s,i)=>{
+ const card=$('sec').children[i];
+ card.firstElementChild.textContent=setoresPT[s.nome];
+ card.insertAdjacentHTML('beforeend',' · ★ '+lista.filter(a=>a.setor===s.nome).length);
+ const grupo=D.acoes.filter(a=>a.setor===s.nome).sort(comparar);
+ grupo.forEach((a,j)=>{a.pos=a.serie?j+1:null;a.selecionada=a.lista||(j<10&&a.decisao==='Compra forte')});
+});
+$('sec').prepend($('watch'));
+const chave='sp500.watch.v1.'+(D.demo?'demo':'real');
+let watch=new Set();
+const avisoLocal=()=>{$('memoria').textContent='Armazenamento indisponível. As alterações só se mantêm enquanto esta página estiver aberta.'};
+try{
+ const guardada=JSON.parse(localStorage.getItem(chave)||'[]');
+ if(Array.isArray(guardada))watch=new Set(guardada.filter(t=>typeof t==='string'));
+}catch{avisoLocal()}
+function contador(){
+ $('watch').innerHTML='<b>☑ Watch List · '+watch.size+'</b><br>Ver ações marcadas';
+}
+function marcar(t,ativo){
+ if(ativo)watch.add(t);else watch.delete(t);
+ try{localStorage.setItem(chave,JSON.stringify([...watch]))}catch{avisoLocal()}
+ contador();
+ if(modo==='watch'&&!$('q').value.trim())render();
+}
+$('watch').onclick=()=>mostrar('watch');contador();
+function variacao(x){
+ return x==null?'—':(x>0?'+':'')+num(100*x)+'%';
+}
+function etiqueta(a){
+ const f=a.fin;
+ return `<button class="saude ${f.riscos.length?'risco':f.estado==='Lucro e crescimento'?'bom':''}" aria-label="Análise financeira de ${e(a.t)}">${e(f.estado)}<small>Receitas ${variacao(f.vendas)} · ${f.riscos.length?f.riscos.length+' alerta(s)':'Ver ficha'} ↗</small></button>`;
+}
+const verificar={
+ 'Information Technology':'Dependência de grandes clientes, obsolescência e custos de desenvolvimento.',
+ 'Financials':'Exposição ao risco de crédito, liquidez, regulação e sensibilidade às taxas de juro.',
+ 'Industrials':'Ciclo de encomendas, custos de produção e utilização da capacidade instalada.',
+ 'Health Care':'Patentes, ensaios clínicos e decisões dos reguladores.',
+ 'Energy':'Preços da energia, custos de extração e necessidades de investimento.',
+ 'Real Estate':'Taxa de ocupação, refinanciamento e fundos gerados pelas operações (FFO).',
+ 'Consumer Staples':'Pressão sobre margens, poder de negociação e custos de distribuição.',
+ 'Consumer Discretionary':'Confiança dos consumidores, procura e gestão de inventários.',
+ 'Communication Services':'Concorrência, regulação, retenção de clientes e evolução das receitas.',
+ 'Utilities':'Tarifas reguladas, financiamento de infraestruturas e preço da energia.',
+ 'Materials':'Preço das matérias-primas, procura industrial e custos energéticos.'
+};
+function ficha(a){
+ const f=a.fin, t=encodeURIComponent(a.t), url='https://finance.yahoo.com/quote/'+t+'/';
+ const valor=x=>x==null?'—':num(x/1e6)+' M '+e(f.moeda||'(moeda não indicada)');
+ const ponto=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
+ const leitura=[];
+ if(f.margem!=null)leitura.push('Por cada 100 unidades de receita, a empresa registou '+num(Math.abs(f.margem)*100)+' de '+(f.margem<0?'prejuízo':'resultado líquido atribuível aos acionistas ordinários')+'.');
+ if(f.vendas!=null&&f.resultados!=null){
+  if(f.vendas>0&&f.resultados<0)leitura.push('As receitas subiram e os resultados recuaram. Verifica os custos, os juros e os efeitos extraordinários.');
+  else if(f.vendas>0&&f.resultados>0)leitura.push('As receitas e os resultados trimestrais cresceram face ao mesmo período do ano anterior.');
+ }
+ if(!f.especial&&f.lucro>0&&f.caixa!=null)leitura.push(f.caixa>0?'A atividade operacional também gerou caixa.':'O lucro contabilístico não foi acompanhado por geração positiva de caixa operacional.');
+ $('corpo').innerHTML=`<small>${D.demo?'DEMONSTRAÇÃO · DADOS FICTÍCIOS':'Yahoo Finance · recolha '+e(D.gerado)} · ${e(a.t)}</small>
+ <h2>${e(a.nome)}</h2><p>${e(setoresPT[a.setor])} · ${e(f.atividade||'Atividade não indicada')}</p>
+ <h3>${e(f.estado)}</h3><p>${leitura.join(' ')||'Informação insuficiente para uma avaliação conjunta.'}</p>
+ <h3>Resultados dos últimos 12 meses</h3><dl>
+ ${ponto('Receitas',valor(f.receita))}${ponto('Resultado líquido¹',valor(f.lucro))}${ponto('Margem¹',variacao(f.margem))}${ponto('Fluxo de caixa operacional',valor(f.caixa))}</dl>
+ <small>¹ Parcela atribuível aos acionistas ordinários. M = milhões.</small>
+ <h3>Último trimestre disponível · ${e(f.trimestre)}</h3><dl>
+ ${ponto('Receitas · variação homóloga',variacao(f.vendas))}${ponto('Resultados · variação homóloga',variacao(f.resultados))}
+ ${f.especial?'':ponto('Dívida / capital próprio',f.divida==null?'—':num(f.divida)+'%')+ponto('Liquidez corrente',num(f.liquidez))}</dl>
+ <h3>Riscos financeiros</h3>${f.riscos.length?'<ul class=n>'+f.riscos.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>':'<p>Sem alertas nos dados disponíveis. Podem faltar indicadores relevantes.</p>'}
+ <p><b>A verificar no setor</b> · ${e(verificar[a.setor])}</p>
+ <h3>Como funciona o negócio</h3><small>Descrição original do fornecedor, geralmente em inglês.</small><p lang="en">${e(f.perfil||'Descrição indisponível. Consulta o perfil da empresa.')}</p>
+ <details><summary>Critérios e limites</summary><p>A classificação combina o sinal do resultado anual móvel com a evolução trimestral homóloga das receitas e dos resultados. A variação pode ser pouco informativa quando a base é negativa. Os alertas assinalam prejuízo ou contração e, fora das finanças e do imobiliário, caixa operacional negativa, dívida superior a 200% do capital próprio ou rácio negativo e liquidez inferior a 1. Os limites são indicativos. Os campos em falta surgem com um travessão. Confirma os riscos e as datas nos relatórios da empresa. Esta leitura não inclui notícias em tempo real.</p></details>
+ ${D.demo?'':`<p><a href="${url}profile/" target="_blank" rel="noopener">Perfil</a> · <a href="${url}financials/" target="_blank" rel="noopener">Demonstrações financeiras</a> · <a href="https://www.sec.gov/edgar/search/#/entityName=${t==='ASML.AS'?'ASML':t}" target="_blank" rel="noopener">Relatórios na SEC</a></p>`}`;
+ $('ficha').showModal();$('ficha').scrollTop=0;
+}
+function mostrar(id){modo=id;$('q').value='';render()}
+function render(){
+ const q=$('q').value.trim().toUpperCase();
+ const l=D.acoes.filter(a=>q?(a.t+' '+a.nome).toUpperCase().includes(q):
+ modo==='watch'?watch.has(a.t):modo==='lista'?a.lista:modo==='todos'||(a.selecionada&&(modo==='sel'||modo===a.setor))).sort(comparar);
+ $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compras fortes e lista',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length;
+ $('det').innerHTML='';
+ $('tab').innerHTML=l.length?'<table><thead><tr><th>☑<th>Pos. no setor<th>Ação<th>Setor<th>Decisão e prazo<th>Situação financeira<th>Pontos<th>Preço<th>Alvo<th>Potencial de lucro (%)<th>Formação<th>Tendência<th>G/R<th>No ano<th>Supera setor<th>Analistas</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${e(a.pos)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(a.nome)}${a.indice?'':' · fora do índice'}</small><td>${setoresPT[a.setor]}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${etiqueta(a)}<td>${e(a.pontos)}<td>${num(a.preco)} ${a.moeda}<small>${e(a.data)}</small><td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td>${pct(a.potencial)}<td>${padrao(a)}<td>${e(a.tendencia)}<td>${num(a.rr)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}<td>${a.media?num(a.media)+' ('+e(a.n)+')':'—'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
+ if(modo==='watch'&&!q){
+  for(const t of watch)if(!D.acoes.some(a=>a.t===t)){
+   const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>marcar(t,false);$('tab').appendChild(b)
+  }
+ }
+ $('tab').scrollTop=0;
+ for(const r of $('tab').querySelectorAll('tbody tr')){
+  const t=r.dataset.t, check=r.querySelector('input');
+  check.onchange=()=>marcar(t,check.checked);
+  r.onclick=ev=>{
+   if(ev.target.closest('td')===check.parentElement)return;
+   if(ev.target.closest('.saude'))ficha(D.acoes.find(a=>a.t===t));else detalhe(t)
+  }
+ }
+}
+const explica={
+ 'Ombro-cabeça-ombro':'Três máximos, com o central mais alto. A projeção subtrai à linha de pescoço a distância até à cabeça.',
+ 'OCO invertido':'Três mínimos, com o central mais baixo. A projeção soma à linha de pescoço a distância até à cabeça.',
+ 'Fundo duplo confirmado':'Dois mínimos próximos. Soma-se à resistência ultrapassada a distância entre a resistência e o segundo fundo.',
+ 'Topo duplo confirmado':'Dois máximos próximos. Subtrai-se ao suporte perdido a distância entre o segundo topo e o suporte.',
+ 'Triângulo ascendente':'Mínimos ascendentes e resistência quase horizontal. A projeção soma a amplitude à resistência e depende da rutura em alta.',
+ 'Triângulo descendente':'Máximos descendentes e suporte quase horizontal. A projeção subtrai a amplitude ao suporte e depende da rutura em baixa.',
+ 'Triângulo simétrico':'Máximos descendentes e mínimos ascendentes. Sem direção confirmada, não há alvo da formação.',
+ 'Sem formação clara':'O algoritmo não identificou um padrão nas últimas 120 sessões.'
+};
+function prazo(a){
+ if(!a.prazo||!['Compra','Compra forte'].includes(a.decisao))return '';
+ const texto={'Ambos':'1 a 4 semanas e mais de 1 até 6 meses','Curto prazo':'1 a 4 semanas','Médio prazo':'Mais de 1 até 6 meses'}[a.prazo];
+ return '<small class="prazo" title="'+texto+'">'+e(a.prazo)+'</small>'
+}
+function justificacao(a){
+ if(!a.prazo)return '';
+ const n=a.ind.slice(0,4).filter(i=>i[2]>0).length;
+ const curto=n>=3||(n===2&&a.ind[6][2]>0);
+ const medio=a.prazo!=='Curto prazo';
+ return '<p><b>Curto prazo · 1 a 4 semanas</b> · '+(curto?'Favorável':'Sem confirmação')+' · '+n+' de 4 sinais rápidos positivos. OBV '+e(a.ind[6][1])+'.</p>'+
+ '<p><b>Médio prazo · mais de 1 até 6 meses</b> · '+(medio?'Favorável':'Sem confirmação')+' · '+(a.tendencia==='Alta'?'Preço acima da média de 50 sessões, que supera a de 200.':medio?'Formação de alta · '+e(a.formacao)+'.':'Sem tendência de alta nem formação positiva.')+'</p>'+
+ '<small>O horizonte indica a duração típica considerada nesta regra. Não prevê quando o alvo será atingido.</small>'
+}
+function alvoForm(a){
+ return a.origem==='altura da formação'?a.alvo:null
+}
+function padrao(a){
+ if(!a.serie)return e(a.formacao);
+ const v=alvoForm(a);
+ return e(a.formacao)+(v!=null?'<small>Alvo '+num(v)+' '+a.moeda+' · '+pct(a.potencial)+'</small>':a.linhas.length?'<small>Sem alvo ativo</small>':'')
+}
+function detalhe(t){
+ const a=D.acoes.find(x=>x.t===t);
+ const box=$('det');
+ box.innerHTML=`<button id="sair" style="float:right">Fechar ×</button><h2>${e(t)} · ${e(a.nome)}</h2><button id="abrirFin">Ver empresa e riscos</button>`;
+ if(!a.graf)box.insertAdjacentHTML('beforeend','<p>'+e(a.formacao)+' · '+e(a.data)+'</p>');
+ else box.insertAdjacentHTML('beforeend',`
+ <p><b class="${a.decisao==='Venda'?'n':''}">${a.decisao}</b>${prazo(a)} · ${a.serie?a.pontos+' pontos · Tendência de '+a.tendencia.toLowerCase():'Histórico insuficiente para classificação'} · ${num(a.preco)} ${a.moeda} em ${a.data}</p>
+ ${justificacao(a)}<div class="nota"><b>${padrao(a)}</b> ${!a.serie?'':explica[a.formacao]||'Rutura de um intervalo de 40 sessões. Projeta-se a altura do retângulo na direção da rutura.'}
+ ${a.alvo&&!alvoForm(a)?'<p>Referência alternativa · '+e(a.origem)+' · '+num(a.alvo)+' '+a.moeda+' ('+pct(a.potencial)+')</p>':''}
+ <p>Stop técnico ${num(a.stop)} ${a.stop?a.moeda:''} · Ganho/risco ${num(a.rr)} · Alvo médio dos analistas ${num(a.alvoA)} ${a.alvoA?a.moeda:''}</p></div>
+ <p id="prazos">${[3,6,12,24].map(m=>'<button data-m="'+m+'">'+m+' meses</button>').join('')}
+ <label><input type=checkbox id=medias checked> Médias</label> <label><input type=checkbox id=linhas checked> Formação e níveis</label></p>
+ <div id=leitura></div><div id=precoGraf></div>
+ <label>Indicador <select id=indicador>${['MACD e sinal','RSI 14','Estocástico K e D','Volume (milhões)','OBV (milhões)','Oscilador 3−13','Momento 10'].map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')}</select></label>
+ <div id=indicGraf></div><p>Passa o cursor ou toca no gráfico para consultar uma sessão. A formação a roxo usa máximos e mínimos das últimas 120 sessões. O período escolhido altera apenas a janela de visualização.</p>
+ <table><thead><tr><th>Indicador<th>Última sessão<th>Sinal</tr></thead><tbody>${a.ind.map(i=>`<tr><td>${i[0]}<td>${i[1]}<td class=${i[2]<0?'n':'p'}>${i[2]>0?'Favorável':i[2]<0?'Desfavorável':'Neutro'}</tr>`).join('')}</tbody></table>
+ ${D.demo?'':'<p><a target=_blank rel=noopener href="https://finance.yahoo.com/quote/'+encodeURIComponent(t)+'/analysis/">Consultar analistas</a></p>'}`);
+ $('sair').onclick=()=>{box.innerHTML='';$('tit').scrollIntoView()};
+ $('abrirFin').onclick=()=>ficha(a);
+ if(a.graf){
+  let meses=6;
+  const atualizar=()=>grafico(a,meses);
+  for(const b of $('prazos').querySelectorAll('button'))b.onclick=()=>{meses=+b.dataset.m;atualizar()};
+  for(const id of ['indicador','medias','linhas'])$(id).onchange=atualizar;
+  atualizar();
+ }
+ box.scrollIntoView()
+}
+function grafico(a,meses){
+ for(const b of $('prazos').querySelectorAll('button'))b.setAttribute('aria-pressed',String(+b.dataset.m===meses));
+ const g=a.graf, fim=g[0].length-1, inicio=new Date(a.data+'T00:00:00Z');
+ inicio.setUTCMonth(inicio.getUTCMonth()-meses);
+ const ini=Math.max(0,g[0].findIndex(d=>d>=inicio.toISOString().slice(0,10))), n=fim-ini;
+ const nomes=['Data','Fecho ajustado','EMA 20','SMA 50','SMA 200','MACD','Sinal','RSI','%K','%D','Volume M','OBV M','Oscilador','Momento'];
+ const preco=$('medias').checked?[1,2,3,4]:[1], ind=[[5,6],[7],[8,9],[10],[11],[12],[13]][+$('indicador').value];
+ const cor=['#12496c','#cb5900','#087767','#8a42b5'];
+ const X=k=>65+(k-ini)*742/Math.max(1,n);
+ function plot(id,indices,H){
+  const principal=id==='precoGraf', marcar=principal&&$('linhas').checked;
+  const linhas=marcar?a.linhas:[];
+  const limites=marcar?[[a.alvo,alvoForm(a)?'Alvo':'Máx.','#007566'],[a.stop,'Stop','#b02a32']].filter(x=>x[0]!=null):
+    indices[0]===7?[[70,'70','#ae4312'],[30,'30','#047065']]:indices[0]===8?[[80,'80','#ae4312'],[20,'20','#047065']]:[5,10,12,13].includes(indices[0])?[[0,'0','#657787']]:[];
+  const vals=[...indices.flatMap(i=>g[i].slice(ini)),...linhas.flat().map(z=>z[1]),...limites.map(z=>z[0])].filter(Number.isFinite);
+  const lo=Math.min(...vals,Infinity),hi=Math.max(...vals,-Infinity);
+  if(!vals.length){$(id).innerHTML='Sem histórico suficiente';return}
+  const Y=v=>H-34-(v-lo)/(hi-lo||1)*(H-63);
+  let svg=`<svg viewBox="0 0 960 ${H}" style="width:100%;min-width:620px" role="img" aria-label="${nomes[indices[0]]}"><defs><clipPath id="clip${id}"><rect x="65" width="743" height="${H}"/></clipPath></defs>`;
+  for(let i=0;i<=4;i++){
+   const v=lo+(hi-lo)*i/4;
+   svg+=`<path stroke="#dae3e8" d="M65 ${Y(v)}H807"/><text text-anchor="end" x="62" y="${Y(v)+4}">${num(v)}</text><text x="${X(ini+Math.round(i*n/4))}" y="${H-8}" text-anchor="middle">${g[0][ini+Math.round(i*n/4)]}</text>`;
+   if(hi===lo)break
+  }
+  indices.forEach((j,k)=>{
+   const pts=g[j].slice(ini).map((v,i)=>v==null?'':(j===10?'M'+X(ini+i)+' '+Y(0)+'L':i===0||g[j][ini+i-1]==null?'M':'L')+X(ini+i)+' '+Y(v)).join(' ');
+   svg+=`<path fill="none" stroke="${cor[k]}" stroke-width="${k===0?2:1.6}" d="${pts}"/>`
+  });
+  for(const line of linhas){
+   const pts=line.map(([i,v])=>X(fim+i)+','+Y(v)).join(' ');
+   svg+=`<polyline clip-path="url(#clip${id})" points="${pts}" fill="none" stroke="#ac158b" stroke-width="3" stroke-dasharray="7 3"/>`
+  }
+  let ultimo=-40;
+  for(const [v,l,c] of limites.sort((a,b)=>b[0]-a[0])){
+   ultimo=Math.max(ultimo+17,Y(v)+4);
+   svg+=`<path stroke="${c}" stroke-width="1.6" stroke-dasharray="5 4" d="M65 ${Y(v)}H807"/><text x="815" y="${ultimo}" fill="${c}">${principal?l+' '+num(v)+' '+a.moeda:l}</text>`
+  }
+  $(id).innerHTML='<p>'+indices.map((j,k)=>'<b style="color:'+cor[k]+'">━ '+nomes[j]+'</b>').join('　')+'</p><div class=w>'+svg+'<path class=cursor stroke="#608195" stroke-dasharray="3 3" d="M807 20V'+(H-30)+'"/></svg></div>';
+  const el=$(id).querySelector('svg');
+  el.onpointermove=el.onpointerdown=ev=>{
+   const r=el.getBoundingClientRect();ler(ini+Math.round(Math.min(1,Math.max(0,((ev.clientX-r.left)*960/r.width-65)/742))*n))
+  };
+ }
+ function ler(i){
+  $('leitura').textContent=g[0][i]+'  ·  '+[...preco,...ind].map(j=>nomes[j]+' '+num(g[j][i])).join('  ·  ');
+  for(const cur of $('det').querySelectorAll('.cursor'))cur.setAttribute('transform','translate('+(X(i)-807)+' 0)')
+ }
+ plot('precoGraf',preco,328);plot('indicGraf',ind,185);ler(fim)
+}
+$('q').oninput=()=>render();mostrar(watch.size?'watch':'lista');</script>"""
 
 def main():
-    emp = empresas(); ticks = list(emp.Symbol); px = cotacoes(ticks+list(ETF.values())+["SPY"])
+    emp = empresas().drop_duplicates("Symbol")
+    indice = set(emp.Symbol)
+    extra = [(t, *v) for t,v in LISTA.items() if t not in indice]
+    emp = pd.concat([emp, pd.DataFrame(extra,columns=emp.columns)],ignore_index=True)
+    ticks = list(emp.Symbol); px = cotacoes(ticks+list(ETF.values())+["SPY"])
     avisos = []
     def avisar(rotulo, itens):
         if itens:
@@ -175,16 +542,28 @@ def main():
                                               if t in px and len(px[t]) < MIN_SESSOES])
     avisar("Referências sem histórico suficiente", [t for t in [*ETF.values(), "SPY"]
                                                    if t not in px or len(px[t]) < MIN_SESSOES])
-    acoes = []
+    acoes, pendentes = [], []
     for _, x in emp.iterrows():
         d = px.get(x.Symbol)
-        if d is None or len(d) < MIN_SESSOES: continue
-        acoes.append(dict(t=x.Symbol, nome=x.Security, setor=x["GICS Sector"], **analisar(d)))
+        a = dict(t=x.Symbol, nome=x.Security, setor=x["GICS Sector"], lista=x.Symbol in LISTA,
+                 indice=x.Symbol in indice, moeda="EUR" if x.Symbol=="ASML.AS" else "USD")
+        if d is None or len(d) < MIN_SESSOES:
+            motivo = "Sem cotação" if d is None else f"Histórico curto ({len(d)}/{MIN_SESSOES})"
+            if d is not None and len(d)>=41:
+                parcial=analisar(d)
+                a.update(graf=parcial["graf"], ind=parcial["ind"], linhas=[], stop=None)
+            pendentes.append(dict(a, decisao="Sem dados", formacao=motivo,
+                    preco=None if d is None else round(float(d.Close.iloc[-1]),2),
+                    data=None if d is None else str(d.index[-1].date())))
+            continue
+        a.update(analisar(d))
+        a["potencial"] = round(100*(a["alvo"]/a["preco"]-1),2) if a["alvo"] and a["preco"]>0 else None
+        acoes.append(a)
     if not acoes: sys.exit("Não foi possível obter cotações. Verifique a ligação e atualize o yfinance.")
     ultima = max(a["data"] for a in acoes)
     avisar("Sessão anterior à mais recente", [f"{a['t']} ({a['data']})" for a in acoes if a["data"] < ultima])
-    for a in acoes:
-        analistas(a)
+    if enriquecer(acoes+pendentes):
+        avisos.append("O fornecedor limitou as consultas financeiras. Alguns perfis ficaram incompletos.")
     avisar("Sem consenso disponível entre as ações consultadas",
            [a["t"] for a in acoes if a["pontos"] >= 3 and a.get("media") is None])
     def ytd(t):
@@ -200,10 +579,10 @@ def main():
         setores.append(dict(nome=nome, ytd=y, rel=None if y is None or sp is None else y-sp,
             batem=sum(a["supera"] is True for a in grupo) if y is not None else None, fortes=sum(a["decisao"]=="Compra forte" for a in grupo)))
     setores.sort(key=lambda s: -(s["ytd"] or -999))
-    dados = dict(demo=DEMO, data=ultima, avisos=avisos, total=len(ticks),
-                 gerado=dt.datetime.now(dt.timezone.utc).strftime("%d/%m/%Y %H:%M UTC"), sp=sp, setores=setores, acoes=acoes)
+    dados = dict(demo=DEMO, data=ultima, avisos=avisos, total=len(ticks), analisadas=len(acoes),
+                 gerado=dt.datetime.now(dt.timezone.utc).strftime("%d/%m/%Y %H:%M UTC"), sp=sp, setores=setores, acoes=acoes+pendentes)
     out = pathlib.Path(__file__).with_name("dashboard.html")
-    out.write_text(HTML.replace("__DADOS__", json.dumps(dados, default=float).replace("<","\\u003c").replace("NaN","null")), encoding="utf-8")
+    out.write_text(HTML.replace("__DADOS__", json.dumps(dados, default=float, separators=(",",":"),allow_nan=False).replace("<","\\u003c")), encoding="utf-8")
     print("Criado:", out, "|", len(acoes), "ações"); 
     if not DEMO and not os.getenv("CI"): webbrowser.open(out.resolve().as_uri())
 
