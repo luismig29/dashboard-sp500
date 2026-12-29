@@ -196,10 +196,10 @@ def analisar(df):
     rr = (alvo-p)/(p-stop) if alvo and alvo>p>stop else None
     ano = c[c.index.year < c.index[-1].year]
     f = lambda x: None if x is None or pd.isna(x) else round(float(x),2)
-    series = [c, c.ewm(span=20,adjust=False).mean(),c.rolling(50).mean(),c.rolling(200).mean(),
-              macd,sinal,rsi,K,D,v/1e6,obv/1e6,c.rolling(3).mean()-c.rolling(13).mean(),c.diff(10)]
-    graf = [c.index.strftime("%Y-%m-%d").tolist()]+[
-        [x if np.isfinite(x) else None for x in z.round(4).tolist()] for z in series]
+    # Reutilizar o calendário de cada bolsa e calcular as médias só ao abrir o gráfico.
+    graf = [c.index.strftime("%Y-%m-%d").tolist(), c.round(7).tolist(),
+            [None if pd.isna(x) else round(float(x),4) for x in K],
+            v.astype("int64").tolist()]
     return dict(prazo=horizonte(ind,tend,s) if pontos>=3 else None, graf=graf, linhas=linhas_formacao(h.values,l.values,nome), preco=f(p), tendencia=tend, formacao=nome, alvo=f(alvo), origem=origem, stop=f(stop), rr=f(rr),
         pontos=int(pontos), tecnica=dec, ind=ind, ytd=f((p/ano.iloc[-1]-1)*100) if len(ano) else None,
         m50=f(m50), m200=f(m200), serie=True, data=str(c.index[-1].date()))
@@ -239,11 +239,11 @@ def resumo_financeiro(i, setor):
 
 CATEGORIAS = ("strongBuy","buy","hold","sell","strongSell")
 
-def contar_opinioes(df):
-    # Só o período corrente. Nunca inferir contagens a partir da média.
+def contar_opinioes(df, periodo="0m"):
+    # Um período de cada vez. Nunca inferir contagens a partir da média.
     if df is None or df.empty or not {"period",*CATEGORIAS}.issubset(df.columns):
         return None
-    atual=df.loc[df["period"]=="0m",list(CATEGORIAS)]
+    atual=df.loc[df["period"]==periodo,list(CATEGORIAS)]
     if len(atual)!=1:
         return None
     valores=pd.to_numeric(atual.iloc[0],errors="coerce")
@@ -252,18 +252,110 @@ def contar_opinioes(df):
     votos=[int(x) for x in valores]
     return votos if sum(votos)>0 else None
 
+NEGOCIOS = {
+ "NVDA":"Desenha processadores gráficos e sistemas de computação para inteligência artificial, centros de dados e videojogos.",
+ "TSM":"Fabrica semicondutores por encomenda para empresas que desenham os seus próprios chips.",
+ "SNDK":"Vende memória flash e soluções de armazenamento, incluindo discos SSD e cartões de memória.",
+ "AMAT":"Fornece equipamentos, materiais e serviços para o fabrico de semicondutores e ecrãs.",
+ "GOOGL":"A Alphabet reúne a Google, o YouTube e o Google Cloud. Gera receitas com publicidade, serviços na nuvem e subscrições.",
+ "AMZN":"Opera lojas online, presta serviços de logística e publicidade e fornece computação na nuvem através da AWS.",
+ "SKHY":"Fabrica memórias DRAM, HBM e NAND usadas em servidores, dispositivos móveis e sistemas de inteligência artificial.",
+ "META":"Opera o Facebook, o Instagram e o WhatsApp. A publicidade nas suas plataformas é uma fonte central de receitas.",
+ "ASML.AS":"Fabrica máquinas de litografia que transferem padrões microscópicos para as pastilhas usadas na produção de chips.",
+ "AVGO":"A Broadcom desenvolve semicondutores para redes e comunicações e fornece software de infraestrutura empresarial.",
+ "PANW":"Fornece serviços e software de cibersegurança para redes empresariais, aplicações e ambientes na nuvem.",
+ "TGT":"A Target vende bens de consumo, vestuário, alimentação e artigos para o lar em lojas e online nos Estados Unidos.",
+ "MU":"A Micron produz memórias e soluções de armazenamento para centros de dados, computadores e outros dispositivos.",
+ "VRT":"Fornece sistemas de energia, refrigeração e gestão de infraestruturas para centros de dados.",
+ "MRVL":"Desenha chips para redes de dados, armazenamento e infraestrutura de computação na nuvem.",
+ "IREN":"Opera centros de dados para computação de inteligência artificial e mineração de Bitcoin.",
+ "GLW":"A Corning produz vidro especializado, cerâmica e fibra ótica para comunicações, eletrónica e indústria.",
+ "LITE":"Produz componentes óticos e lasers para redes de comunicações, centros de dados e aplicações industriais.",
+ "VST":"A Vistra produz e comercializa eletricidade nos Estados Unidos.",
+ "IONQ":"Desenvolve computadores quânticos de iões aprisionados e sistemas de redes quânticas.",
+ "QBTS":"A D-Wave desenvolve sistemas quânticos e serviços de computação para resolver problemas de otimização.",
+ "RGTI":"A Rigetti desenvolve processadores quânticos supercondutores e disponibiliza acesso a sistemas quânticos na nuvem.",
+ "PLTR":"Desenvolve plataformas que integram e analisam dados para empresas e organismos públicos.",
+ "HOOD":"A Robinhood oferece uma plataforma de investimento e negociação de ações, opções e criptoativos.",
+ "LRCX":"A Lam Research fornece equipamentos de deposição, gravação e limpeza para o fabrico de chips.",
+ "TER":"A Teradyne vende sistemas de teste automático de semicondutores e soluções de robótica industrial.",
+ "INTC":"Desenha e fabrica processadores e outros semicondutores para computadores e centros de dados.",
+ "IBM":"Fornece software, consultoria e infraestrutura tecnológica empresarial, incluindo nuvem híbrida e inteligência artificial."
+}
+
+def selecionar_noticias(itens, agora):
+    from urllib.parse import urlsplit
+    candidatos=[]
+    for item in itens or []:
+        try:
+            c=item.get("content") or item
+            titulo=" ".join(c.get("title","").split())
+            link=(c.get("canonicalUrl") or {}).get("url") or (c.get("clickThroughUrl") or {}).get("url") or c.get("link","")
+            u=urlsplit(link)
+            if not titulo or u.scheme!="https" or not u.hostname: continue
+            fonte=(c.get("provider") or {}).get("displayName") or c.get("publisher") or u.hostname
+            data=c.get("pubDate") or c.get("displayTime") or c.get("providerPublishTime")
+            if not data: continue
+            momento=pd.to_datetime(data,unit="s" if isinstance(data,(int,float)) else None,utc=True)
+            if not agora-dt.timedelta(days=7)<=momento<=agora: continue
+            candidatos.append((momento,titulo,fonte,link))
+        except (TypeError,ValueError,AttributeError,OverflowError):
+            continue
+    saida=[]; vistos=set()
+    for momento,titulo,fonte,link in sorted(candidatos,key=lambda x:x[0],reverse=True):
+        chave=link.split("?")[0]
+        if chave in vistos or titulo.casefold() in vistos: continue
+        vistos.update((chave,titulo.casefold()))
+        saida.append(dict(titulo=titulo,fonte=fonte,url=link,data=momento.strftime("%d/%m/%Y %H:%M UTC")))
+        if len(saida)==3: break
+    return saida
+
+def recolher_noticias(ordem, parar):
+    import yfinance as yf
+    erros=0
+    for a in ordem:
+        if parar.is_set(): break
+        try:
+            itens=yf.Ticker(a["t"]).get_news(count=8,tab="news")
+            a["noticias"]=selecionar_noticias(itens,dt.datetime.now(dt.timezone.utc))
+            erros=0
+        except Exception as exc:
+            erros+=1
+            if "RateLimit" in type(exc).__name__ or "429" in str(exc) or erros>=6:
+                parar.set()
+            print("Notícias indisponíveis:",a["t"],type(exc).__name__,flush=True)
+
 def enriquecer(acoes):
+    # Manter os downloads de cotações sequenciais. Apenas perfis em paralelo.
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    ordem = sorted(acoes, key=lambda a:(not a["lista"], -a.get("pontos",-99)))
+    for a in ordem:
+        a["negocio"]=NEGOCIOS.get(a["t"])
+    limitar = Event()
+    if DEMO:
+        return perfis(ordem, limitar)
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        parar_noticias=Event()
+        canais=[pool.submit(recolher_noticias,ordem[i::2],parar_noticias) for i in range(2)]
+        resultados=list(pool.map(lambda lote: perfis(lote, limitar),
+                                 [ordem[i::3] for i in range(3)]))
+        for canal in canais: canal.result()
+    return any(resultados)
+
+def perfis(acoes, limitar):
     import math
     if not DEMO:
         import yfinance as yf
     limites = falhas_votos = 0
-    for a in sorted(acoes,key=lambda a:(not a["lista"],-a.get("pontos",-99))):
+    for a in acoes:
         t = a["t"]
         i = {}
-        a["votos"] = None
+        a["votos"] = a["anterior"] = None
         if DEMO:
             j = sum(map(ord,t))%5
             if j != 4:
+                a["anterior"] = [[12,7,2,0,0],[7,10,2,0,0],[5,15,0,0,0],[1,10,5,2,1]][j]
                 a["votos"] = [[14,6,0,0,0],[9,8,3,0,0],[4,11,4,1,0],[0,12,7,0,1]][j]
                 i = dict(totalRevenue=12e9,netIncomeToCommon=[-1,1,2,3][j]*1e9,
                     operatingCashflow=(j-0.5)*1e9,financialCurrency=a["moeda"],
@@ -273,7 +365,7 @@ def enriquecer(acoes):
                     longBusinessSummary="Exemplo de demonstração. Os valores e a atividade apresentados são fictícios.",
                     recommendationMean=1.3+j*.4,numberOfAnalystOpinions=20,
                     targetMeanPrice=(a.get("preco") or 0)*1.15)
-        elif limites<3:
+        elif limites<3 and not limitar.is_set():
             empresa = None
             try:
                 empresa = yf.Ticker(t)
@@ -283,10 +375,13 @@ def enriquecer(acoes):
                 print("Perfil indisponível:",t,type(exc).__name__,flush=True)
                 if "RateLimit" in type(exc).__name__ or "429" in str(exc):
                     limites += 1
+                    if limites>=3: limitar.set()
                     if limites<3: time.sleep(10*limites)
             if empresa is not None and limites==0 and falhas_votos<3:
                 try:
-                    a["votos"]=contar_opinioes(empresa.get_recommendations())
+                    recs=empresa.get_recommendations()
+                    a["votos"]=contar_opinioes(recs)
+                    a["anterior"]=contar_opinioes(recs,"-1m")
                     falhas_votos=0
                 except Exception as exc:
                     if "RateLimit" in type(exc).__name__ or "429" in str(exc):
@@ -296,7 +391,7 @@ def enriquecer(acoes):
         for chave, campo in (("media","recommendationMean"),("n","numberOfAnalystOpinions"),("alvoA","targetMeanPrice")):
             x = i.get(campo)
             if isinstance(x,(float,int)) and math.isfinite(x) and x>0: a[chave]=x
-    return limites>=3
+    return limites>=3 or falhas_votos>=3
 
 HTML = """<!doctype html><html lang=pt><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>S&P 500 técnico</title>
 <style>body{font:14px system-ui;margin:0;padding:16px;background:#f4f7f8;color:#112c43}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
@@ -319,9 +414,17 @@ dl div,.nota,#leitura{background:#f0f6f8;padding:12px;border-radius:6px}dd{font-
 #leitura{font-variant-numeric:tabular-nums}select{font:inherit;padding:6px}svg text{font-size:13px}
 button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f6fb}#det tbody tr{cursor:auto}
 .prazo{display:block;width:fit-content;background:#dceef9;color:#164568;font-weight:650;white-space:nowrap;padding:3px 6px;border-radius:4px;margin-top:4px}
+.analiseVotos{width:252px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+.analiseVotos svg{display:block;margin-bottom:4px}
+.analiseVotos svg text{font:12px system-ui,sans-serif;font-weight:inherit}
+.analiseVotos svg text[font-weight="700"]{font-weight:700}
+#tab .venda .analiseVotos svg *{background:transparent}
+.analiseVotos,#precoGraf svg{cursor:pointer}
+.analiseVotos:hover,.analiseVotos:focus-visible,#precoGraf svg:focus-visible{outline:2px solid #00857d;border-radius:9px}
+#corpo a{color:#00645e}#corpo small{color:#466076}
 </style>
-<h1>S&amp;P 500 e lista de acompanhamento</h1><p id=info></p><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><div class=g id=sec></div>
-<button id=watch></button><small id=memoria>Marca a caixa de uma ação para a guardar na Watch List neste navegador. A estrela identifica a lista fixa. Clica na empresa para abrir o gráfico ou na situação financeira para consultar os riscos.</small>
+<h1>S&amp;P 500 e lista de acompanhamento</h1><p id=info></p><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><h2 style="margin:8px 0">Setores</h2><div class=g id=sec></div>
+<button id=watch></button><small id=memoria>Marca a caixa de uma ação para a guardar na Watch List neste navegador. A estrela identifica a lista fixa. Clica na ação para abrir o gráfico. Clica nas barras dos analistas ou no gráfico de preço para consultar a empresa, as notícias e os riscos.</small>
 <dialog id=ficha><form method=dialog><button>Fechar ×</button></form><div id=corpo></div></dialog>
 <p><button id="lista">★ Lista fixa</button><button id="sel">Seleção + lista</button><button id="todos">Todas as ações</button>
 <input id=q placeholder="Procurar símbolo ou empresa"></p>
@@ -329,15 +432,22 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <p>A posição é calculada entre todas as ações analisadas do mesmo setor. A ordem é Compra forte, Compra, Manter e Venda. Em caso de empate contam a pontuação técnica, o rácio ganho/risco e o símbolo.</p>
 <p>Sete indicadores, tendência (±2) e formação gráfica (±2). Compra a partir de 3 pontos. Compra forte a partir de 7 com média dos analistas até 2 e pelo menos 10 opiniões. Manter entre −2 e 2. Venda abaixo de −2.</p>
 <p><b>Curto prazo (1 a 4 semanas)</b> exige pelo menos três sinais positivos entre EMA 20, oscilador 3−13, MACD e momento de 10 sessões, ou dois com OBV a subir. <b>Médio prazo (mais de 1 até 6 meses)</b> requer preço acima da SMA 50 e SMA 50 acima da SMA 200, ou uma formação de alta. <b>Ambos</b> significa que as duas regras se verificam. Estes horizontes são indicativos e não correspondem a prazos garantidos para atingir o alvo.</p>
-<p>A coluna dos analistas indica a opinião mais votada no período atual e quantos analistas a escolheram em relação ao total das cinco categorias no mesmo período. Em caso de empate, mostra cada opinião empatada. A classificação automática continua a usar a média de consenso.</p>
+<p>As barras comparam o mês anterior com o atual. O total aparece no topo de cada barra e a legenda mostra as contagens por categoria. Um travessão indica dados indisponíveis. A coluna dos analistas indica a opinião mais votada no período atual e quantos analistas a escolheram em relação ao total das cinco categorias no mesmo período. Em caso de empate, mostra cada opinião empatada. A classificação automática continua a usar a média de consenso.</p>
 <p>Potencial bruto = (alvo técnico ÷ preço − 1) × 100. O alvo vem da formação ou do máximo das últimas 252 sessões disponíveis. Um máximo anterior pode estar acima do preço mesmo em Venda. Valores negativos indicam queda. O travessão indica dados insuficientes ou ausência de alvo. Sem prazo, custos, impostos ou efeito cambial. Não há garantia de lucro.</p>
 <p>A seleção reúne até 10 compras fortes por setor e todas as ações ★ da lista. Os totais incluem ações fora do índice. As comparações usam ETF setoriais dos EUA e rentabilidades em moeda local. Seleciona uma linha para ver os indicadores.</p></details><h2 id=tit></h2><div class=w id=tab></div><div id=det></div>
-<script>const D=__DADOS__;const $=i=>document.getElementById(i),e=x=>String(x??'—').replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),pc=x=>x==null?'—':`<span class=${x>=0?'p':'n'}>${x.toFixed(1)}%</span>`;
+<script>const D=__RESUMO__;const $=i=>document.getElementById(i),e=x=>String(x??'—').replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),pc=x=>x==null?'—':`<span class=${x>=0?'p':'n'}>${x.toFixed(1)}%</span>`;
 $('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO · Todos os valores e sinais são fictícios.</b> ':'')+`Última sessão disponível: ${e(D.data)} · S&amp;P 500 no ano: ${pc(D.sp)}. Regras automáticas; não é aconselhamento financeiro.`;
 const estado=$('estado');
 estado.innerHTML='<b>'+D.analisadas+' de '+D.total+' ações analisadas</b> · Gerado em '+e(D.gerado);
 for(const s of D.setores){const d=document.createElement('div');d.className='c';d.innerHTML=`<b>${e(s.nome)}</b><br>Setor no ano: ${pc(s.ytd)}<br>Contra o S&amp;P: ${pc(s.rel)}<br>${s.batem==null?'Comparação indisponível':s.batem+' ações superam o setor'}<br>${s.fortes} compras fortes`;d.onclick=()=>mostrar(s.nome);$('sec').appendChild(d)}
 const setoresPT={'Information Technology':'Tecnologia','Energy':'Energia','Materials':'Materiais','Industrials':'Indústria','Consumer Discretionary':'Consumo discricionário','Consumer Staples':'Consumo básico','Health Care':'Saúde','Financials':'Finanças','Communication Services':'Comunicações','Utilities':'Serviços públicos','Real Estate':'Imobiliário'};
+D.setores.forEach((s,i)=>{const c=$('sec').children[i];c.firstElementChild.textContent=setoresPT[s.nome];c.onclick=()=>{D.pedido=s.nome}});
+$('watch').innerHTML='<b>☑ Watch List</b><br>A carregar ações…';
+$('sec').prepend($('watch'));
+$('watch').onclick=()=>{D.pedido='watch'};
+for(const id of ['lista','sel','todos'])$(id).onclick=()=>{D.pedido=id};
+$('tit').textContent='A carregar ações…';
+</script><script>Object.assign(D,__DADOS__);
 const ordem=['Compra forte','Compra','Manter','Venda','Sem dados'];
 const comparar=(a,b)=>ordem.indexOf(a.decisao)-ordem.indexOf(b.decisao)||b.pontos-a.pontos||(b.rr||0)-(a.rr||0)||a.t.localeCompare(b.t);
 const num=x=>x==null?'—':x.toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -347,13 +457,12 @@ $('lista').textContent+=' ('+lista.length+')';
 let modo;
 for(const id of ['lista','sel','todos'])$(id).onclick=()=>mostrar(id);
 D.setores.forEach((s,i)=>{
- const card=$('sec').children[i];
+ const card=$('sec').children[i+1];card.onclick=()=>mostrar(s.nome);
  card.firstElementChild.textContent=setoresPT[s.nome];
  card.insertAdjacentHTML('beforeend',' · ★ '+lista.filter(a=>a.setor===s.nome).length);
  const grupo=D.acoes.filter(a=>a.setor===s.nome).sort(comparar);
  grupo.forEach((a,j)=>{a.pos=a.serie?j+1:null;a.selecionada=a.lista||(j<10&&a.decisao==='Compra forte')});
 });
-$('sec').prepend($('watch'));
 const chave='sp500.watch.v1.'+(D.demo?'demo':'real');
 let watch=new Set();
 const avisoLocal=()=>{$('memoria').textContent='Armazenamento indisponível. As alterações só se mantêm enquanto esta página estiver aberta.'};
@@ -391,6 +500,18 @@ const verificar={
  'Utilities':'Tarifas reguladas, financiamento de infraestruturas e preço da energia.',
  'Materials':'Preço das matérias-primas, procura industrial e custos energéticos.'
 };
+function negocio(a,url){
+ const f=a.fin;
+ const curto=a.negocio||(f.perfil&&f.perfil.length>320?f.perfil.slice(0,320).replace(/ [^ ]*$/,'')+'…':f.perfil);
+ let html='<h3>O que faz a empresa</h3><p>'+e(curto||'Descrição indisponível.')+'</p>';
+ if(f.perfil&&curto!==f.perfil&&!D.demo)html+='<details><summary>Perfil original do fornecedor</summary><p lang="en">'+e(f.perfil)+'</p></details>';
+ html+='<h3>Notícias recentes</h3>';
+ if(D.demo)return html+'<p>Exemplo fictício · Na versão com dados reais, esta área apresenta até três notícias dos últimos sete dias, com data, fonte e ligação.</p>';
+ html+='<small>Últimos 7 dias à data da recolha · '+e(D.gerado)+'</small>';
+ if(a.noticias?.length)html+=a.noticias.map(n=>`<p><a target="_blank" rel="noopener noreferrer" href="${e(n.url)}">${e(n.titulo)}</a><small>${e(n.fonte)} · ${e(n.data)}</small></p>`).join('');
+ else html+=a.noticias?'<p>Sem artigos recentes devolvidos pelo fornecedor.</p>':'<p>Não foi possível obter notícias nesta atualização.</p>';
+ return html+'<a target="_blank" rel="noopener noreferrer" href="'+url+'news/">Consultar notícias no Yahoo Finance ↗</a>';
+}
 function ficha(a){
  const f=a.fin, t=encodeURIComponent(a.t), url='https://finance.yahoo.com/quote/'+t+'/';
  const valor=x=>x==null?'—':num(x/1e6)+' M '+e(f.moeda||'(moeda não indicada)');
@@ -404,6 +525,7 @@ function ficha(a){
  if(!f.especial&&f.lucro>0&&f.caixa!=null)leitura.push(f.caixa>0?'A atividade operacional também gerou caixa.':'O lucro contabilístico não foi acompanhado por geração positiva de caixa operacional.');
  $('corpo').innerHTML=`<small>${D.demo?'DEMONSTRAÇÃO · DADOS FICTÍCIOS':'Yahoo Finance · recolha '+e(D.gerado)} · ${e(a.t)}</small>
  <h2>${e(a.nome)}</h2><p>${e(setoresPT[a.setor])} · ${e(f.atividade||'Atividade não indicada')}</p>
+ ${negocio(a,url)}
  <h3>${e(f.estado)}</h3><p>${leitura.join(' ')||'Informação insuficiente para uma avaliação conjunta.'}</p>
  <h3>Resultados dos últimos 12 meses</h3><dl>
  ${ponto('Receitas',valor(f.receita))}${ponto('Resultado líquido¹',valor(f.lucro))}${ponto('Margem¹',variacao(f.margem))}${ponto('Fluxo de caixa operacional',valor(f.caixa))}</dl>
@@ -413,10 +535,41 @@ function ficha(a){
  ${f.especial?'':ponto('Dívida / capital próprio',f.divida==null?'—':num(f.divida)+'%')+ponto('Liquidez corrente',num(f.liquidez))}</dl>
  <h3>Riscos financeiros</h3>${f.riscos.length?'<ul class=n>'+f.riscos.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>':'<p>Sem alertas nos dados disponíveis. Podem faltar indicadores relevantes.</p>'}
  <p><b>A verificar no setor</b> · ${e(verificar[a.setor])}</p>
- <h3>Como funciona o negócio</h3><small>Descrição original do fornecedor, geralmente em inglês.</small><p lang="en">${e(f.perfil||'Descrição indisponível. Consulta o perfil da empresa.')}</p>
  <details><summary>Critérios e limites</summary><p>A classificação combina o sinal do resultado anual móvel com a evolução trimestral homóloga das receitas e dos resultados. A variação pode ser pouco informativa quando a base é negativa. Os alertas assinalam prejuízo ou contração e, fora das finanças e do imobiliário, caixa operacional negativa, dívida superior a 200% do capital próprio ou rácio negativo e liquidez inferior a 1. Os limites são indicativos. Os campos em falta surgem com um travessão. Confirma os riscos e as datas nos relatórios da empresa. Esta leitura não inclui notícias em tempo real.</p></details>
  ${D.demo?'':`<p><a href="${url}profile/" target="_blank" rel="noopener">Perfil</a> · <a href="${url}financials/" target="_blank" rel="noopener">Demonstrações financeiras</a> · <a href="https://www.sec.gov/edgar/search/#/entityName=${t==='ASML.AS'?'ASML':t}" target="_blank" rel="noopener">Relatórios na SEC</a></p>`}`;
  $('ficha').showModal();$('ficha').scrollTop=0;
+}
+function barras(a){
+ const pares=[a.anterior,a.votos];
+ const totais=pares.map(v=>v?v.reduce((s,n)=>s+n,0):0);
+ const escala=Math.max(...totais);
+ if(!escala)return '<small>Sem dados</small>';
+ const cores=['#16c59a','#a7c182','#f1cb54','#ff9351','#ff646c'];
+ const nomes=['Compra forte','Compra','Manter','Venda','Venda forte'];
+ const meses=D.meses;
+ const desc=pares.map((v,j)=>meses[j]+' '+(v?nomes.map((n,i)=>n+' '+v[i]).join(', '):'sem dados')).join('. ');
+ const txt=(x,y,t,cor='#f5f8fb',al='middle',peso=500)=>`<text x="${x}" y="${y}" fill="${cor}" text-anchor="${al}" font-weight="${peso}">${t}</text>`;
+ let svg='<rect width="252" height="120" rx="9" fill="#19232e"/>';
+ pares.forEach((v,j)=>{
+  const x=8+j*35;
+  let y=95-72*totais[j]/escala;
+  svg+=txt(x+15,111,meses[j],'#dce6ed')+txt(x+15,y-6,v?totais[j]:'—','#fff','middle',700);
+  if(!v)return;
+  v.forEach((n,i)=>{
+   if(!n)return;
+   const h=72*n/escala;
+   svg+=`<rect x="${x}" y="${y}" width="30" height="${h}" fill="${cores[i]}"/>`;
+   if(h>=15)svg+=txt(x+15,y+h/2+4,n,'#0c1720','middle',700);
+   y+=h;
+  });
+ });
+ svg+=txt(204,16,meses[0],'#c6d2dd')+txt(235,16,meses[1],'#c6d2dd');
+ nomes.forEach((n,i)=>{
+  const y=34+i*18;
+  svg+=`<circle cx="87" cy="${y-4}" r="4.5" fill="${cores[i]}"/>`+txt(97,y,n,'#f5f8fb','start');
+  pares.forEach((v,j)=>svg+=txt(204+31*j,y,v?v[i]:'—',v&&v[i]?'#ffffff':'#9cadbc'));
+ });
+ return `<div class="analiseVotos" role="button" tabindex="0" aria-label="Empresa e notícias de ${e(a.t)}" title="Abrir empresa e notícias"><svg xmlns="http://www.w3.org/2000/svg" width="252" height="120" viewBox="0 0 252 120" role="img" aria-label="${e(desc)}"><title>${e(desc)}</title>${svg}</svg><div>${a.votos?consenso(a):'Mês atual sem dados'}</div></div>`;
 }
 function consenso(a){
  const v=a.votos;
@@ -433,8 +586,9 @@ function render(){
  const l=D.acoes.filter(a=>q?(a.t+' '+a.nome).toUpperCase().includes(q):
  modo==='watch'?watch.has(a.t):modo==='lista'?a.lista:modo==='todos'||(a.selecionada&&(modo==='sel'||modo===a.setor))).sort(comparar);
  $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compras fortes e lista',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length;
+ if($('det').dataset)$('det').dataset.ativo='';
  $('det').innerHTML='';
- $('tab').innerHTML=l.length?'<table><thead><tr><th>☑<th>Pos. no setor<th>Ação<th>Setor<th>Decisão e prazo<th>Situação financeira<th>Pontos<th>Preço<th>Alvo<th>Potencial de lucro (%)<th>Formação<th>Tendência<th>G/R<th>No ano<th>Supera setor<th>Analistas<br>Opinião mais votada</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${e(a.pos)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(a.nome)}${a.indice?'':' · fora do índice'}</small><td>${setoresPT[a.setor]}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${etiqueta(a)}<td>${e(a.pontos)}<td>${num(a.preco)} ${a.moeda}<small>${e(a.data)}</small><td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td>${pct(a.potencial)}<td>${padrao(a)}<td>${e(a.tendencia)}<td>${num(a.rr)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}<td>${consenso(a)}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
+ $('tab').innerHTML=l.length?'<table><thead><tr><th>☑<th>Pos. no setor<th>Ação<th>Setor<th>Decisão e prazo<th>Analistas<br><small>Opinião mais votada e evolução</small><th>Situação financeira<th>Pontos<th>Preço<th>Alvo<th>Potencial de lucro (%)<th>Formação<th>Tendência<th>G/R<th>No ano<th>Supera setor</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${e(a.pos)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(a.nome)}${a.indice?'':' · fora do índice'}</small><td>${setoresPT[a.setor]}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${barras(a)}<td>${etiqueta(a)}<td>${e(a.pontos)}<td>${num(a.preco)} ${a.moeda}<small>${e(a.data)}</small><td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td>${pct(a.potencial)}<td>${padrao(a)}<td>${e(a.tendencia)}<td>${num(a.rr)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
  if(modo==='watch'&&!q){
   for(const t of watch)if(!D.acoes.some(a=>a.t===t)){
    const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>marcar(t,false);$('tab').appendChild(b)
@@ -446,7 +600,7 @@ function render(){
   check.onchange=()=>marcar(t,check.checked);
   r.onclick=ev=>{
    if(ev.target.closest('td')===check.parentElement)return;
-   if(ev.target.closest('.saude'))ficha(D.acoes.find(a=>a.t===t));else detalhe(t)
+   if(ev.target.closest('.saude,.analiseVotos'))ficha(D.acoes.find(a=>a.t===t));else detalhe(t)
   }
  }
 }
@@ -482,10 +636,44 @@ function padrao(a){
  const v=alvoForm(a);
  return e(a.formacao)+(v!=null?'<small>Alvo '+num(v)+' '+a.moeda+' · '+pct(a.potencial)+'</small>':a.linhas.length?'<small>Sem alvo ativo</small>':'')
 }
+function historico(a){
+ if(typeof a.graf!=='number')return;
+ const el=$('graf-'+a.graf);
+ if(!el){
+   const id='graf-'+a.graf;
+   if(document.readyState!=='loading')return false;
+   const observer=new MutationObserver(()=>{
+     if($('det').dataset.ativo!==a.t){observer.disconnect();return}
+     if($(id)?.textContent.endsWith(']')){observer.disconnect();detalhe(a.t)}
+   });
+   observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+   return false
+ }
+ const [cal,c,k,vol]=JSON.parse(el.textContent);
+ const media=(v,n)=>{let soma=0;return v.map((x,i)=>{
+   soma+=x||0;if(i>=n)soma-=v[i-n]||0;
+   return i<n-1||v[i-n+1]==null?null:soma/n
+ })};
+ const ema=(v,r)=>{let m=v[0];return v.map(x=>m+=r*(x-m))};
+ const sub=(u,v)=>u.map((x,i)=>v[i]==null?null:x-v[i]);
+ const macd=sub(ema(c,.15),ema(c,.075));
+ const dif=c.map((x,i)=>i?x-c[i-1]:0);
+ const soma14=v=>v.reduce((p,x)=>p+Math.max(0,x),0);
+ const rsi=c.map((_,i)=>{
+  if(i<14)return null;
+  const janela=dif.slice(i-13,i+1),up=soma14(janela),down=soma14(janela.map(x=>-x));
+  return up+down?100*up/(up+down):null
+ });
+ let obv=0;
+ a.graf=[D.calendarios[cal],c,ema(c,2/21),media(c,50),media(c,200),macd,ema(macd,.2),rsi,k,media(k,3),
+ vol.map(x=>x/1e6),vol.map((x,i)=>(obv+=Math.sign(dif[i])*x)/1e6),sub(media(c,3),media(c,13)),c.map((x,i)=>i<10?null:x-c[i-10])];
+}
 function detalhe(t){
  const a=D.acoes.find(x=>x.t===t);
  const box=$('det');
- box.innerHTML=`<button id="sair" style="float:right">Fechar ×</button><h2>${e(t)} · ${e(a.nome)}</h2><button id="abrirFin">Ver empresa e riscos</button>`;
+ if(box.dataset)box.dataset.ativo=t;
+ if(historico(a)===false){box.textContent=document.readyState==='loading'?'A carregar o histórico de '+t+'…':'Histórico indisponível';box.scrollIntoView();return}
+ box.innerHTML=`<button id="sair" style="float:right">Fechar ×</button><h2>${e(t)} · ${e(a.nome)}</h2><button id="abrirFin">Empresa, notícias e riscos</button>`;
  if(!a.graf)box.insertAdjacentHTML('beforeend','<p>'+e(a.formacao)+' · '+e(a.data)+'</p>');
  else box.insertAdjacentHTML('beforeend',`
  <p><b class="${a.decisao==='Venda'?'n':''}">${a.decisao}</b>${prazo(a)} · ${a.serie?a.pontos+' pontos · Tendência de '+a.tendencia.toLowerCase():'Histórico insuficiente para classificação'} · ${num(a.preco)} ${a.moeda} em ${a.data}</p>
@@ -496,12 +684,13 @@ function detalhe(t){
  <label><input type=checkbox id=medias checked> Médias</label> <label><input type=checkbox id=linhas checked> Formação e níveis</label></p>
  <div id=leitura></div><div id=precoGraf></div>
  <label>Indicador <select id=indicador>${['MACD e sinal','RSI 14','Estocástico K e D','Volume (milhões)','OBV (milhões)','Oscilador 3−13','Momento 10'].map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')}</select></label>
- <div id=indicGraf></div><p>Passa o cursor ou toca no gráfico para consultar uma sessão. A formação a roxo usa máximos e mínimos das últimas 120 sessões. O período escolhido altera apenas a janela de visualização.</p>
+ <div id=indicGraf></div><p>Passa o cursor para consultar uma sessão. Clica no preço ou nas barras dos analistas para ver a empresa e as notícias. A formação a roxo usa máximos e mínimos das últimas 120 sessões. O período escolhido altera apenas a janela de visualização.</p>
  <table><thead><tr><th>Indicador<th>Última sessão<th>Sinal</tr></thead><tbody>${a.ind.map(i=>`<tr><td>${i[0]}<td>${i[1]}<td class=${i[2]<0?'n':'p'}>${i[2]>0?'Favorável':i[2]<0?'Desfavorável':'Neutro'}</tr>`).join('')}</tbody></table>
  ${D.demo?'':'<p><a target=_blank rel=noopener href="https://finance.yahoo.com/quote/'+encodeURIComponent(t)+'/analysis/">Consultar analistas</a></p>'}`);
- box.insertAdjacentHTML('beforeend','<h3>Analistas · período atual</h3><p>'+consenso(a)+'</p>');
+ box.insertAdjacentHTML('beforeend','<h3>Recomendações dos analistas</h3>'+barras(a));
  $('sair').onclick=()=>{box.innerHTML='';$('tit').scrollIntoView()};
  $('abrirFin').onclick=()=>ficha(a);
+ for(const b of box.querySelectorAll('.analiseVotos'))b.onclick=()=>ficha(a);
  if(a.graf){
   let meses=6;
   const atualizar=()=>grafico(a,meses);
@@ -550,6 +739,13 @@ function grafico(a,meses){
   }
   $(id).innerHTML='<p>'+indices.map((j,k)=>'<b style="color:'+cor[k]+'">━ '+nomes[j]+'</b>').join('　')+'</p><div class=w>'+svg+'<path class=cursor stroke="#608195" stroke-dasharray="3 3" d="M807 20V'+(H-30)+'"/></svg></div>';
   const el=$(id).querySelector('svg');
+  if(principal){
+   el.onclick=()=>ficha(a);
+   if(el.setAttribute){
+    el.setAttribute('role','button');el.setAttribute('tabindex','0');
+    el.setAttribute('aria-label','Evolução do preço · abrir empresa e notícias');
+   }
+  }
   el.onpointermove=el.onpointerdown=ev=>{
    const r=el.getBoundingClientRect();ler(ini+Math.round(Math.min(1,Math.max(0,((ev.clientX-r.left)*960/r.width-65)/742))*n))
   };
@@ -560,7 +756,10 @@ function grafico(a,meses){
  }
  plot('precoGraf',preco,328);plot('indicGraf',ind,185);ler(fim)
 }
-$('q').oninput=()=>render();mostrar(watch.size?'watch':'lista');</script>"""
+if(document.addEventListener)document.addEventListener('keydown',ev=>{
+ if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('.analiseVotos,#precoGraf svg')){ev.preventDefault();ev.target.click?ev.target.click():ev.target.onclick()}
+});
+$('q').oninput=()=>render();if($('q').value)render();else mostrar(D.pedido||(watch.size?'watch':'lista'));</script>"""
 
 def main():
     emp = empresas().drop_duplicates("Symbol")
@@ -604,7 +803,10 @@ def main():
     avisar("Sem consenso disponível entre as ações consultadas",
            [a["t"] for a in acoes if a["pontos"] >= 3 and a.get("media") is None])
     def ytd(t):
-        return analisar(px[t])["ytd"] if t in px and len(px[t])>=MIN_SESSOES else None
+        if t not in px or len(px[t])<MIN_SESSOES: return None
+        c=px[t].Close
+        ano=c[c.index.year<c.index[-1].year]
+        return round(float((c.iloc[-1]/ano.iloc[-1]-1)*100),2) if len(ano) else None
     sp = ytd("SPY"); setores = []
     for nome, etf in ETF.items():
         grupo = [a for a in acoes if a["setor"]==nome]; y = ytd(etf)
@@ -616,10 +818,24 @@ def main():
         setores.append(dict(nome=nome, ytd=y, rel=None if y is None or sp is None else y-sp,
             batem=sum(a["supera"] is True for a in grupo) if y is not None else None, fortes=sum(a["decisao"]=="Compra forte" for a in grupo)))
     setores.sort(key=lambda s: -(s["ytd"] or -999))
-    dados = dict(demo=DEMO, data=ultima, total=len(ticks), analisadas=len(acoes),
+    mes = dt.datetime.now(dt.timezone.utc).month
+    nomes_meses = "Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez".split()
+    dados = dict(meses=[nomes_meses[mes-2],nomes_meses[mes-1]],demo=DEMO, data=ultima, total=len(ticks), analisadas=len(acoes),
                  gerado=dt.datetime.now(dt.timezone.utc).strftime("%d/%m/%Y %H:%M UTC"), sp=sp, setores=setores, acoes=acoes+pendentes)
     out = pathlib.Path(__file__).with_name("dashboard.html")
-    out.write_text(HTML.replace("__DADOS__", json.dumps(dados, default=float, separators=(",",":"),allow_nan=False).replace("<","\\u003c")), encoding="utf-8")
+    def serializar(obj):
+        return json.dumps(obj, default=float, separators=(",",":"),allow_nan=False).replace("<","\\u003c")
+    calendarios, blocos = {}, []
+    for a in sorted(dados["acoes"],key=lambda x:(not x["lista"],-x.get("pontos",-99))):
+        if "graf" not in a: continue
+        datas,*valores=a["graf"]
+        cal=calendarios.setdefault(tuple(datas),len(calendarios))
+        a["graf"]=len(blocos)+1
+        blocos.append(f'<script type="application/json" id="graf-{a["graf"]}">'+serializar([cal,*valores])+'</script>')
+    dados["calendarios"]=list(calendarios)
+    resumo={k:v for k,v in dados.items() if k not in ("calendarios","acoes")}
+    pagina=HTML.replace("__RESUMO__",serializar(resumo)).replace("__DADOS__",serializar(dict(acoes=dados["acoes"],calendarios=dados["calendarios"])))
+    out.write_text(pagina+"".join(blocos),encoding="utf-8")
     print("Criado:", out, "|", len(acoes), "ações"); 
     if not DEMO and not os.getenv("CI"): webbrowser.open(out.resolve().as_uri())
 
