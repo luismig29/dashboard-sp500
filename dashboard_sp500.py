@@ -1,4 +1,4 @@
-"""Dashboard técnico do S&P 500. Uso: python dashboard_sp500.py  (--demo = dados fictícios)"""
+"""Dashboard técnico do S&P 500. Uso: python dashboard_sp500.py [--sp1500 para incluir S&P 400 e 600]  (--demo = dados fictícios)"""
 import sys, io, json, datetime as dt, webbrowser, pathlib, urllib.request
 import os, time, tempfile
 MIN_SESSOES = 210
@@ -38,13 +38,40 @@ LISTA = {
     "IBM": ('International Business Machines', 'Information Technology'),
 }
 
-def empresas():
+AMPLIAR = "--sp1500" in sys.argv or os.getenv("SP1500")=="1"
+
+def componentes(n):
+    colunas=["Symbol","Security","GICS Sector"]
     if DEMO:
-        return pd.DataFrame([(f"D{i:03d}", f"Empresa fictícia {i}", list(ETF)[i % 11]) for i in range(220)], columns=["Symbol","Security","GICS Sector"])
-    req = urllib.request.Request("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", headers={"User-Agent":"Mozilla/5.0"})
-    t = pd.read_html(io.StringIO(urllib.request.urlopen(req, timeout=30).read().decode()))[0]
-    t["Symbol"] = t["Symbol"].str.replace(".", "-", regex=False)
-    return t[["Symbol","Security","GICS Sector"]]
+        return pd.DataFrame([(f"{'D' if n==500 else str(n)[0]}{i:03d}",f"Empresa fictícia {i}",list(ETF)[i%11]) for i in range(220 if n==500 else 55)],columns=colunas)
+    req=urllib.request.Request(f"https://en.wikipedia.org/wiki/List_of_S%26P_{n}_companies",headers={"User-Agent":"Mozilla/5.0"})
+    with urllib.request.urlopen(req,timeout=30) as resp:
+        tabelas=pd.read_html(io.StringIO(resp.read().decode()))
+    t=next(x for x in tabelas if set(colunas)<=set(x.columns))[colunas].copy()
+    t["Symbol"]=t.Symbol.str.strip().str.replace(".","-",regex=False)
+    t["GICS Sector"]=t["GICS Sector"].str.strip()
+    if len(t)<n*.9 or not t["GICS Sector"].isin(ETF).all():
+        raise ValueError(f"Composição incompleta do S&P {n}")
+    return t
+
+def empresas():
+    return componentes(500)
+
+def dimensao(x):
+    if x is None or x<=0 or not np.isfinite(x): return None
+    return "Mega Cap" if x>=200e9 else "Large Cap" if x>=10e9 else "Mid Cap" if x>=2e9 else "Small Cap"
+
+def medidas(d):
+    if d is None or len(d)<20: return {}
+    c=d.Close.to_numpy(dtype=float)
+    h=d.High.to_numpy(dtype=float)
+    l=d.Low.to_numpy(dtype=float)
+    if c[-1]<=0: return {}
+    tr=np.maximum.reduce([h[1:]-l[1:],abs(h[1:]-c[:-1]),abs(l[1:]-c[:-1])])
+    atr=float(tr[:14].mean())
+    for v in tr[14:]: atr=(13*atr+float(v))/14
+    return dict(atrPct=round(100*atr/c[-1],4),vol20=round(float(d.Volume.tail(20).mean())),
+                valor20=round(float((d.Close*d.Volume).tail(20).mean())))
 
 def cotacoes(ticks):
     if DEMO:
@@ -200,7 +227,7 @@ def analisar(df):
     graf = [c.index.strftime("%Y-%m-%d").tolist(), c.round(7).tolist(),
             [None if pd.isna(x) else round(float(x),4) for x in K],
             v.astype("int64").tolist()]
-    return dict(prazo=horizonte(ind,tend,s) if pontos>=3 else None, graf=graf, linhas=linhas_formacao(h.values,l.values,nome), preco=f(p), tendencia=tend, formacao=nome, alvo=f(alvo), origem=origem, stop=f(stop), rr=f(rr),
+    return dict(prazo=horizonte(ind,tend,s) if pontos>=3 else None, graf=graf, linhas=linhas_formacao(h.values,l.values,nome), preco=f(p), tendencia=tend, formacao=nome, alvo=f(alvo), origem=origem, stop=f(stop), rr=f(rr), rrReal=float(rr) if rr is not None else None,
         pontos=int(pontos), tecnica=dec, ind=ind, ytd=f((p/ano.iloc[-1]-1)*100) if len(ano) else None,
         m50=f(m50), m200=f(m200), serie=True, data=str(c.index[-1].date()))
 
@@ -387,6 +414,12 @@ def perfis(acoes, limitar):
                     if "RateLimit" in type(exc).__name__ or "429" in str(exc):
                         falhas_votos+=1
                     print("Distribuição indisponível:",t,type(exc).__name__,flush=True)
+        capital=i.get("marketCap")
+        a["capMoeda"]=i.get("currency") or a["moeda"]
+        if DEMO:
+            k=sum(map(ord,t))
+            capital=[350e9,55e9,5e9,900e6,None][k%5]
+        a["capLocal"]=capital if isinstance(capital,(int,float)) and math.isfinite(capital) and capital>0 else None
         a["fin"] = resumo_financeiro(i,a["setor"])
         for chave, campo in (("media","recommendationMean"),("n","numberOfAnalystOpinions"),("alvoA","targetMeanPrice")):
             x = i.get(campo)
@@ -430,8 +463,15 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 #tab .mudanca.subiu,.guia .subiu{color:#007044}
 #tab .mudanca.desceu,.guia .desceu{color:#be1827}
 #tab .mudanca.igual{color:#526478}
+.filtros{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0}
+#caps button,#limpar{background:#fff;border:1px solid #c9d9de;color:#244459;margin:2px;padding:8px}
+#caps button[aria-pressed=true]{color:white;background:#006c64}
+.cap{display:inline-block;white-space:nowrap;border-radius:4px;padding:3px 6px;font-weight:bold}
+.cat1{color:#623892;background:#f2eaff}.cat2{color:#184e86;background:#e3efff}.cat3{color:#854305;background:#fff1dc}.cat4{color:#98253b;background:#ffe7ed}
 </style>
-<h1>S&amp;P 500 e lista de acompanhamento</h1><p id=info></p><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><h2 style="margin:8px 0">Setores</h2><div class=g id=sec></div>
+<h1>S&amp;P 500 e lista de acompanhamento</h1><p id=info></p><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><h2 style="margin:8px 0">Setores</h2><div class="filtros"><div id=caps></div><label><input type="checkbox" id="minGR" autocomplete="off"> Ganho/risco ≥ 2</label>
+<select id=universo hidden aria-label="Índice além da lista fixa"><option value="todos">Todos os índices</option><option value="500">S&amp;P 500</option><option value="400">S&amp;P 400</option><option value="600">S&amp;P 600</option></select>
+<button id=limpar>Limpar filtros</button><small id=cobertura></small></div><div class=g id=sec></div>
 <button id=watch></button><small id=memoria>Marca a caixa de uma ação para a guardar na Watch List neste navegador. A estrela identifica a lista fixa. Clica na ação para abrir o gráfico. Clica nas barras dos analistas ou no gráfico de preço para consultar a empresa, as notícias e os riscos.</small>
 <dialog id=ficha><form method=dialog><button>Fechar ×</button></form><div id=corpo></div></dialog>
 <p><button id="lista">★ Lista fixa</button><button id="sel">Seleção + lista</button><button id="todos">Todas as ações</button>
@@ -441,6 +481,9 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <p>A percentagem soma os votos de Compra e Compra forte e divide pelo total das cinco categorias. A ordenação usa a fração antes do arredondamento. A opinião mais votada continua visível junto às barras.</p>
 <p>Sete indicadores, tendência (±2) e formação gráfica (±2). Compra a partir de 3 pontos. Compra forte a partir de 7 com média dos analistas até 2 e pelo menos 10 opiniões. Manter entre −2 e 2. Venda abaixo de −2.</p>
 <p><b>Curto prazo (1 a 4 semanas)</b> exige pelo menos três sinais positivos entre EMA 20, oscilador 3−13, MACD e momento de 10 sessões, ou dois com OBV a subir. <b>Médio prazo (mais de 1 até 6 meses)</b> requer preço acima da SMA 50 e SMA 50 acima da SMA 200, ou uma formação de alta. <b>Ambos</b> significa que as duas regras se verificam. Estes horizontes são indicativos e não correspondem a prazos garantidos para atingir o alvo.</p>
+<p>Capitalização em USD, em milhares de milhões. Small Cap abaixo de 2, Mid Cap de 2 a menos de 10, Large Cap de 10 a menos de 200 e Mega Cap a partir de 200. As cotações em euros usam o câmbio EUR/USD disponível. A categoria é independente da pertença ao índice. A posição por dimensão compara empresas do mesmo setor e categoria. As setas continuam a medir o setor completo.</p>
+<p>ATR 14 (%) mede a amplitude diária pelo método de Wilder, em percentagem do preço. O potencial em ATR divide o potencial percentual pelo ATR percentual e indica a distância ao alvo em unidades de volatilidade. Um valor alto pode significar um alvo mais distante. O ganho/risco compara a distância ao alvo com a distância ao stop. O filtro ≥ 2 exige um alvo acima do preço e um stop inferior. O volume é a média diária de ações em 20 sessões. O montante negociado é uma aproximação pelo fecho ajustado vezes o volume.</p>
+<p>Os filtros aplicam-se também à lista fixa e à Watch List, sem apagar as escolhas. O filtro de índice inclui a lista fixa. Limpa os filtros para voltar ao universo completo.</p>
 <p>As barras comparam o mês anterior com o atual. O total aparece no topo de cada barra. Passa o cursor sobre as barras para consultar as contagens por categoria. Um travessão indica dados indisponíveis. A coluna dos analistas indica a opinião mais votada no período atual e quantos analistas a escolheram em relação ao total das cinco categorias no mesmo período. Em caso de empate, mostra cada opinião empatada. A classificação automática continua a usar a média de consenso.</p>
 <p>Potencial bruto = (alvo técnico ÷ preço − 1) × 100. O alvo vem da formação ou do máximo das últimas 252 sessões disponíveis. Um máximo anterior pode estar acima do preço mesmo em Venda. Valores negativos indicam queda. O travessão indica dados insuficientes ou ausência de alvo. Sem prazo, custos, impostos ou efeito cambial. Não há garantia de lucro.</p>
 <p>Cada setor mostra até 10 ações, primeiro as de Compra forte e depois as de Compra, pela ordem indicada. As caixas contam todos os sinais de cada tipo. As ações ★ da lista fixa aparecem sempre, mesmo fora das dez primeiras. A seta mede lugares ganhos ou perdidos entre todas as ações analisadas do setor, incluindo entradas e saídas. A sessão de referência segue o calendário do SPY. Os totais incluem ações fora do índice. YTD mede a variação desde o último fecho do ano anterior até à última sessão comum. Cada caixa compara os fechos ajustados do ETF setorial e do SPY, que acompanha o S&amp;P 500. A diferença é expressa em pontos percentuais (p.p.). A comparação de cada ação usa a rentabilidade na sua moeda local. Seleciona uma linha para ver os indicadores.</p></details><h2 id=tit></h2><div class="guia"><span id=referencia></span>　<b class="subiu">↑ Subiu</b>　<b class="desceu">↓ Desceu</b>　= Manteve　— Sem comparação</div><div id=legendaVotos></div><div class=w id=tab></div><div id=det></div>
@@ -452,7 +495,7 @@ function fmtYtd(x,unidade='%'){
 $('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO · Todos os valores e sinais são fictícios.</b> ':'')+`Última sessão disponível: ${e(D.data)} · S&amp;P 500 (SPY) YTD · ${fmtYtd(D.sp)}. Regras automáticas; não é aconselhamento financeiro.`;
 const estado=$('estado');
 estado.innerHTML='<b>'+D.analisadas+' de '+D.total+' ações analisadas</b> · Gerado em '+e(D.gerado);
-for(const s of D.setores){const d=document.createElement('div');d.className='c';d.innerHTML=`<b>${e(s.nome)}</b><br>Setor (${e(s.etf)}) YTD · ${fmtYtd(s.ytd)}<br>S&amp;P 500 (SPY) YTD · ${fmtYtd(s.referencia)}<br>Diferença · ${fmtYtd(s.rel,' p.p.')}<small>${s.corte?'Até '+e(s.corte.split('-').reverse().join('/')):'Sem sessão comum'}</small>${s.batem==null?'Comparação indisponível':s.batem+' ações superam o setor'}<br><b>Compra forte · ${s.fortes}</b><br>Compra · ${s.compras}`;d.onclick=()=>mostrar(s.nome);$('sec').appendChild(d)}
+for(const s of D.setores){const d=document.createElement('div');d.className='c';d.innerHTML=`<b>${e(s.nome)}</b><br>Setor (${e(s.etf)}) YTD · ${fmtYtd(s.ytd)}<br>S&amp;P 500 (SPY) YTD · ${fmtYtd(s.referencia)}<br>Diferença · ${fmtYtd(s.rel,' p.p.')}<small>${s.corte?'Até '+e(s.corte.split('-').reverse().join('/')):'Sem sessão comum'}</small><span class="batem">${s.batem==null?'Comparação indisponível':s.batem+' ações superam o setor'}</span><br><span class="sinais"><b>Compra forte · ${s.fortes}</b><br>Compra · ${s.compras}</span>`;d.onclick=()=>mostrar(s.nome);$('sec').appendChild(d)}
 const setoresPT={'Information Technology':'Tecnologia','Energy':'Energia','Materials':'Materiais','Industrials':'Indústria','Consumer Discretionary':'Consumo discricionário','Consumer Staples':'Consumo básico','Health Care':'Saúde','Financials':'Finanças','Communication Services':'Comunicações','Utilities':'Serviços públicos','Real Estate':'Imobiliário'};
 D.setores.forEach((s,i)=>{const c=$('sec').children[i];c.firstElementChild.textContent=setoresPT[s.nome];c.onclick=()=>{D.pedido=s.nome}});
 $('watch').innerHTML='<b>☑ Watch List</b><br>A carregar ações…';
@@ -511,9 +554,14 @@ $('referencia').textContent=anteriores.size?'Posição no setor · '+D.sessao+' 
 D.setores.forEach((s,i)=>{
  const card=$('sec').children[i+1];card.onclick=()=>mostrar(s.nome);
  card.firstElementChild.textContent=setoresPT[s.nome];
- card.insertAdjacentHTML('beforeend',' · ★ '+lista.filter(a=>a.setor===s.nome).length);
+ const sinais=card.querySelector('.sinais');
+ if(sinais)sinais.insertAdjacentHTML('beforeend',' · ★ '+lista.filter(a=>a.setor===s.nome).length);
  const grupo=D.acoes.filter(a=>a.setor===s.nome).sort(comparar);
  selecionarSetor(grupo);
+ const seq=new Map();
+ for(const a of grupo)if(a.serie&&a.capGrupo){
+   a.posCap=(seq.get(a.capGrupo)||0)+1;seq.set(a.capGrupo,a.posCap)
+ }
 });
 const chave='sp500.watch.v1.'+(D.demo?'demo':'real');
 let watch=new Set();
@@ -579,6 +627,7 @@ function ficha(a){
  <h2>${e(a.nome)}</h2><p>${e(setoresPT[a.setor])} · ${e(f.atividade||'Atividade não indicada')}</p>
  ${negocio(a,url)}
  <h3>${e(f.estado)}</h3><p>${leitura.join(' ')||'Informação insuficiente para uma avaliação conjunta.'}</p>
+ <h3>Dimensão e negociação</h3><dl>${ponto('Capitalização',capital(a))}${ponto('Volume médio · 20 sessões',liquidez(a))}${ponto('ATR 14 em %',num(a.atrPct))}${ponto('Potencial em ATR',num(a.ajustado))}</dl>
  <h3>Resultados dos últimos 12 meses</h3><dl>
  ${ponto('Receitas',valor(f.receita))}${ponto('Resultado líquido¹',valor(f.lucro))}${ponto('Margem¹',variacao(f.margem))}${ponto('Fluxo de caixa operacional',valor(f.caixa))}</dl>
  <small>¹ Parcela atribuível aos acionistas ordinários. M = milhões.</small>
@@ -629,15 +678,56 @@ function consenso(a){
  const votos=maximo+'/'+total;
  return lideres.map(nome=>'<b>'+nome+'</b> · '+votos).join('<br>');
 }
+const caps=['Todas','Mega Cap','Large Cap','Mid Cap','Small Cap','Sem dados'];
+let categoria='Todas';
+function passa(a){
+ return (categoria==='Todas'||(a.capGrupo||'Sem dados')===categoria)&&
+ (!$('minGR').checked||(Number.isFinite(a.rrReal)&&a.rrReal>=2))&&
+ (!$('universo').value||$('universo').value==='todos'||a.origemIndice===+$('universo').value||a.lista)
+}
+function capital(a){
+ const nome=a.capGrupo;
+ if(!nome)return '—';
+ return `<span class="cap cat${caps.indexOf(nome)}">${nome}</span><small>${num(a.capUSD/1e9)} mil M USD</small><small>${a.posCap?'N.º '+a.posCap+' no setor e dimensão':''}</small>`
+}
+function liquidez(a){
+ return a.vol20==null?'—':a.vol20.toLocaleString('pt-PT')+'<small>'+num(a.valor20/1e6)+' M '+a.moeda+'/dia</small>'
+}
+function filtrar(){
+ for(const b of $('caps').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.textContent===categoria));
+ for(const a of D.acoes)a.selecionada=false;
+ D.setores.forEach((s,i)=>{
+  const grupo=D.acoes.filter(a=>a.setor===s.nome&&passa(a)).sort(comparar);
+  const compras=grupo.filter(a=>['Compra forte','Compra'].includes(a.decisao));
+  for(const a of compras.slice(0,10))a.selecionada=true;
+  for(const a of grupo)if(a.lista)a.selecionada=true;
+  const card=$('sec').children[i+1];
+  const conta=d=>grupo.filter(a=>a.decisao===d).length;
+  const linha=card.querySelector('.sinais');
+  if(linha)linha.innerHTML='<b>Compra forte · '+conta('Compra forte')+'</b><br>Compra · '+conta('Compra')+'　★ '+grupo.filter(a=>a.lista).length;
+  const batem=card.querySelector('.batem');
+  if(batem)batem.textContent=s.batem==null?'Comparação indisponível':grupo.filter(a=>a.supera).length+' ações superam o setor';
+ });
+ render();
+}
+for(const nome of caps){
+ const botao=document.createElement('button');botao.textContent=nome;
+ if(botao.setAttribute)botao.setAttribute('aria-pressed',String(nome===categoria));
+ botao.onclick=()=>{categoria=nome;filtrar()};$('caps').appendChild(botao)
+}
+$('minGR').onchange=$('universo').onchange=filtrar;
+$('limpar').onclick=()=>{categoria='Todas';$('minGR').checked=false;$('universo').value='todos';$('q').value='';filtrar()};
+$('universo').hidden=!D.ampliado;
+$('cobertura').textContent=D.ampliado?'S&P 500, 400 e 600 + lista fixa':'S&P 500 + lista fixa';
 function mostrar(id){modo=id;$('q').value='';render()}
 function render(){
  const q=$('q').value.trim().toUpperCase();
- const l=D.acoes.filter(a=>q?(a.t+' '+a.nome).toUpperCase().includes(q):
+ const l=D.acoes.filter(passa).filter(a=>q?(a.t+' '+a.nome).toUpperCase().includes(q):
  modo==='watch'?watch.has(a.t):modo==='lista'?a.lista:modo==='todos'||(a.selecionada&&(modo==='sel'||modo===a.setor))).sort(comparar);
  $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compra forte, compra e lista fixa',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length;
  if($('det').dataset)$('det').dataset.ativo='';
  $('det').innerHTML='';
- $('tab').innerHTML=l.length?'<table><thead><tr><th>☑<th>Pos. no setor<small>Δ diário</small><th>Ação<th aria-sort="other">1 · Decisão e prazo<th>2 · Analistas ↓<small>Compra + Compra forte</small><th>3 · Potencial de lucro ↓<th>Setor<th>Situação financeira<th>Pontos<th>Preço<th>Alvo<th>Formação<th>Tendência<th>G/R<th>YTD<th>Supera setor</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(a.nome)}${a.indice?'':' · fora do índice'}</small><td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${barras(a)}<td>${pct(a.potencial)}<td>${setoresPT[a.setor]}<td>${etiqueta(a)}<td>${e(a.pontos)}<td>${num(a.preco)} ${a.moeda}<small>${e(a.data)}</small><td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td>${padrao(a)}<td>${e(a.tendencia)}<td>${num(a.rr)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
+ $('tab').innerHTML=l.length?'<table><thead><tr><th>☑<th>Pos. no setor<small>Δ diário</small><th>Ação<th aria-sort="other">1 · Decisão e prazo<th>2 · Analistas ↓<small>Compra + Compra forte</small><th>3 · Potencial de lucro ↓<th>Capitalização<small>Posição na categoria</small><th>G/R<th>ATR 14 (%)<th>Potencial em ATR<th>Volume diário<small>20 sessões</small><th>Setor<th>Situação financeira<th>Pontos<th>Preço<th>Alvo<th>Formação<th>Tendência<th>YTD<th>Supera setor</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(a.nome)}${a.indice?' · S&amp;P '+a.origemIndice:' · fora do índice'}</small><td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${barras(a)}<td>${pct(a.potencial)}<td>${capital(a)}<td>${num(a.rr)}<td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${liquidez(a)}<td>${setoresPT[a.setor]}<td>${etiqueta(a)}<td>${e(a.pontos)}<td>${num(a.preco)} ${a.moeda}<small>${e(a.data)}</small><td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td>${padrao(a)}<td>${e(a.tendencia)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
  if(modo==='watch'&&!q){
   for(const t of watch)if(!D.acoes.some(a=>a.t===t)){
    const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>marcar(t,false);$('tab').appendChild(b)
@@ -834,7 +924,7 @@ def recuperar_sessao(html, data):
     # Ler apenas JSON, sem executar o conteúdo da página anterior.
     dec = json.JSONDecoder()
     resumo = dec.raw_decode(html.split("<script>const D=",1)[1])[0]
-    if resumo.get("demo") is not False:
+    if bool(resumo.get('ampliado'))!=AMPLIAR or resumo.get("demo") is not False:
         return []
     bloco = dec.raw_decode(html.split("<script>Object.assign(D,",1)[1])[0]
     if bloco.get("dataAnterior") == data and bloco.get("rankingAnterior"):
@@ -882,10 +972,18 @@ def comparar_sessoes(out, px, acoes):
 
 def main():
     emp = empresas().drop_duplicates("Symbol")
+    origens=dict.fromkeys(emp.Symbol,500)
+    if AMPLIAR:
+        for n in (400,600):
+            tabela=componentes(n)
+            for ticker in tabela.Symbol: origens.setdefault(ticker,n)
+            emp=pd.concat([emp,tabela],ignore_index=True).drop_duplicates("Symbol")
     indice = set(emp.Symbol)
     extra = [(t, *v) for t,v in LISTA.items() if t not in indice]
     emp = pd.concat([emp, pd.DataFrame(extra,columns=emp.columns)],ignore_index=True)
-    ticks = list(emp.Symbol); px = cotacoes(ticks+list(ETF.values())+["SPY"])
+    ticks = list(emp.Symbol); px = cotacoes(ticks+list(ETF.values())+["SPY","EURUSD=X"])
+    cambio=px.get("EURUSD=X")
+    eurusd=1.1 if DEMO else float(cambio.Close.iloc[-1]) if cambio is not None and not cambio.empty else None
     avisos = []
     def avisar(rotulo, itens):
         if itens:
@@ -902,6 +1000,7 @@ def main():
         d = px.get(x.Symbol)
         a = dict(t=x.Symbol, nome=x.Security, setor=x["GICS Sector"], lista=x.Symbol in LISTA,
                  indice=x.Symbol in indice, moeda="EUR" if x.Symbol=="ASML.AS" else "USD")
+        a.update(origemIndice=origens.get(x.Symbol),**medidas(d))
         if d is None or len(d) < MIN_SESSOES:
             motivo = "Sem cotação" if d is None else f"Histórico curto ({len(d)}/{MIN_SESSOES})"
             if d is not None and len(d)>=41:
@@ -919,6 +1018,13 @@ def main():
     avisar("Sessão anterior à mais recente", [f"{a['t']} ({a['data']})" for a in acoes if a["data"] < ultima])
     if enriquecer(acoes+pendentes):
         avisos.append("O fornecedor limitou as consultas financeiras. Alguns perfis ficaram incompletos.")
+    for a in acoes+pendentes:
+        valor=a.pop("capLocal",None)
+        moeda=a.pop("capMoeda",None)
+        taxa=1 if moeda=="USD" else eurusd if moeda=="EUR" else None
+        a["capUSD"]=round(valor*taxa) if valor and taxa and taxa>0 else None
+        a["capGrupo"]=dimensao(a["capUSD"])
+        a["ajustado"]=round(a["potencial"]/a["atrPct"],2) if a.get("potencial") is not None and a.get("atrPct") else None
     avisar("Sem consenso disponível entre as ações consultadas",
            [a["t"] for a in acoes if a["pontos"] >= 3 and a.get("media") is None])
     _,sp,_ = comparar_ytd(px.get("SPY"),px.get("SPY"))
@@ -936,7 +1042,7 @@ def main():
     setores.sort(key=lambda s: -(s["ytd"] if s["ytd"] is not None else -999))
     mes = dt.datetime.now(dt.timezone.utc).month
     nomes_meses = "Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez".split()
-    dados = dict(meses=[nomes_meses[mes-2],nomes_meses[mes-1]],demo=DEMO, data=ultima, total=len(ticks), analisadas=len(acoes),
+    dados = dict(ampliado=AMPLIAR,meses=[nomes_meses[mes-2],nomes_meses[mes-1]],demo=DEMO, data=ultima, total=len(ticks), analisadas=len(acoes),
                  gerado=dt.datetime.now(dt.timezone.utc).strftime("%d/%m/%Y %H:%M UTC"), sp=sp, setores=setores, acoes=acoes+pendentes)
     out = pathlib.Path(__file__).with_name("dashboard.html")
     sessao,dataAnterior,rankingAnterior=comparar_sessoes(out,px,acoes)
