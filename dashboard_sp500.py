@@ -425,6 +425,11 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 .analiseVotos,#precoGraf svg{cursor:pointer}
 .analiseVotos:hover,.analiseVotos:focus-visible,#precoGraf svg:focus-visible{outline:2px solid #00857d;border-radius:9px}
 #corpo a{color:#00645e}#corpo small{color:#466076}
+.guia{margin:5px 0 12px;font-size:13px;line-height:1.8}
+#tab .mudanca{font-weight:700;white-space:nowrap;font-size:14px}
+#tab .mudanca.subiu,.guia .subiu{color:#007044}
+#tab .mudanca.desceu,.guia .desceu{color:#be1827}
+#tab .mudanca.igual{color:#526478}
 </style>
 <h1>S&amp;P 500 e lista de acompanhamento</h1><p id=info></p><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><h2 style="margin:8px 0">Setores</h2><div class=g id=sec></div>
 <button id=watch></button><small id=memoria>Marca a caixa de uma ação para a guardar na Watch List neste navegador. A estrela identifica a lista fixa. Clica na ação para abrir o gráfico. Clica nas barras dos analistas ou no gráfico de preço para consultar a empresa, as notícias e os riscos.</small>
@@ -438,12 +443,16 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <p><b>Curto prazo (1 a 4 semanas)</b> exige pelo menos três sinais positivos entre EMA 20, oscilador 3−13, MACD e momento de 10 sessões, ou dois com OBV a subir. <b>Médio prazo (mais de 1 até 6 meses)</b> requer preço acima da SMA 50 e SMA 50 acima da SMA 200, ou uma formação de alta. <b>Ambos</b> significa que as duas regras se verificam. Estes horizontes são indicativos e não correspondem a prazos garantidos para atingir o alvo.</p>
 <p>As barras comparam o mês anterior com o atual. O total aparece no topo de cada barra. Passa o cursor sobre as barras para consultar as contagens por categoria. Um travessão indica dados indisponíveis. A coluna dos analistas indica a opinião mais votada no período atual e quantos analistas a escolheram em relação ao total das cinco categorias no mesmo período. Em caso de empate, mostra cada opinião empatada. A classificação automática continua a usar a média de consenso.</p>
 <p>Potencial bruto = (alvo técnico ÷ preço − 1) × 100. O alvo vem da formação ou do máximo das últimas 252 sessões disponíveis. Um máximo anterior pode estar acima do preço mesmo em Venda. Valores negativos indicam queda. O travessão indica dados insuficientes ou ausência de alvo. Sem prazo, custos, impostos ou efeito cambial. Não há garantia de lucro.</p>
-<p>A seleção reúne até 10 compras fortes por setor, pela mesma ordem, e todas as ações ★ da lista. Os totais incluem ações fora do índice. As comparações usam ETF setoriais dos EUA e rentabilidades em moeda local. Seleciona uma linha para ver os indicadores.</p></details><h2 id=tit></h2><div id=legendaVotos></div><div class=w id=tab></div><div id=det></div>
+<p>Cada setor mostra até 10 ações, primeiro as de Compra forte e depois as de Compra, pela ordem indicada. As caixas contam todos os sinais de cada tipo. As ações ★ da lista fixa aparecem sempre, mesmo fora das dez primeiras. A seta mede lugares ganhos ou perdidos entre todas as ações analisadas do setor, incluindo entradas e saídas. A sessão de referência segue o calendário do SPY. Os totais incluem ações fora do índice. YTD mede a variação desde o último fecho do ano anterior até à última sessão comum. Cada caixa compara os fechos ajustados do ETF setorial e do SPY, que acompanha o S&amp;P 500. A diferença é expressa em pontos percentuais (p.p.). A comparação de cada ação usa a rentabilidade na sua moeda local. Seleciona uma linha para ver os indicadores.</p></details><h2 id=tit></h2><div class="guia"><span id=referencia></span>　<b class="subiu">↑ Subiu</b>　<b class="desceu">↓ Desceu</b>　= Manteve　— Sem comparação</div><div id=legendaVotos></div><div class=w id=tab></div><div id=det></div>
 <script>const D=__RESUMO__;const $=i=>document.getElementById(i),e=x=>String(x??'—').replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),pc=x=>x==null?'—':`<span class=${x>=0?'p':'n'}>${x.toFixed(1)}%</span>`;
-$('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO · Todos os valores e sinais são fictícios.</b> ':'')+`Última sessão disponível: ${e(D.data)} · S&amp;P 500 no ano: ${pc(D.sp)}. Regras automáticas; não é aconselhamento financeiro.`;
+function fmtYtd(x,unidade='%'){
+ if(!Number.isFinite(x))return '—';
+ return `<b class="${x<0?'n':x>0?'p':''}">${x>0?'+':''}${x.toFixed(2).replace('.',',')}${unidade}</b>`
+}
+$('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO · Todos os valores e sinais são fictícios.</b> ':'')+`Última sessão disponível: ${e(D.data)} · S&amp;P 500 (SPY) YTD · ${fmtYtd(D.sp)}. Regras automáticas; não é aconselhamento financeiro.`;
 const estado=$('estado');
 estado.innerHTML='<b>'+D.analisadas+' de '+D.total+' ações analisadas</b> · Gerado em '+e(D.gerado);
-for(const s of D.setores){const d=document.createElement('div');d.className='c';d.innerHTML=`<b>${e(s.nome)}</b><br>Setor no ano: ${pc(s.ytd)}<br>Contra o S&amp;P: ${pc(s.rel)}<br>${s.batem==null?'Comparação indisponível':s.batem+' ações superam o setor'}<br>${s.fortes} compras fortes`;d.onclick=()=>mostrar(s.nome);$('sec').appendChild(d)}
+for(const s of D.setores){const d=document.createElement('div');d.className='c';d.innerHTML=`<b>${e(s.nome)}</b><br>Setor (${e(s.etf)}) YTD · ${fmtYtd(s.ytd)}<br>S&amp;P 500 (SPY) YTD · ${fmtYtd(s.referencia)}<br>Diferença · ${fmtYtd(s.rel,' p.p.')}<small>${s.corte?'Até '+e(s.corte.split('-').reverse().join('/')):'Sem sessão comum'}</small>${s.batem==null?'Comparação indisponível':s.batem+' ações superam o setor'}<br><b>Compra forte · ${s.fortes}</b><br>Compra · ${s.compras}`;d.onclick=()=>mostrar(s.nome);$('sec').appendChild(d)}
 const setoresPT={'Information Technology':'Tecnologia','Energy':'Energia','Materials':'Materiais','Industrials':'Indústria','Consumer Discretionary':'Consumo discricionário','Consumer Staples':'Consumo básico','Health Care':'Saúde','Financials':'Finanças','Communication Services':'Comunicações','Utilities':'Serviços públicos','Real Estate':'Imobiliário'};
 D.setores.forEach((s,i)=>{const c=$('sec').children[i];c.firstElementChild.textContent=setoresPT[s.nome];c.onclick=()=>{D.pedido=s.nome}});
 $('watch').innerHTML='<b>☑ Watch List</b><br>A carregar ações…';
@@ -477,13 +486,34 @@ const lista=D.acoes.filter(a=>a.lista);
 $('lista').textContent+=' ('+lista.length+')';
 let modo;
 for(const id of ['lista','sel','todos'])$(id).onclick=()=>mostrar(id);
+const anteriores=new Map();
+for(const s of D.setores){
+ const grupo=D.rankingAnterior.filter(a=>a.setor===s.nome);
+ for(const a of grupo)a.apoio=fracaoCompra(a.votos);
+ grupo.sort(comparar).forEach((a,i)=>{
+  if(a.data===D.dataAnterior)anteriores.set(a.t,{setor:s.nome,pos:i+1});
+ });
+}
+function posicao(a){
+ if(!a.pos)return '—';
+ const ant=anteriores.get(a.t);
+ if(!ant||ant.setor!==a.setor||a.data!==D.sessao)return a.pos+'<small title="Sem posição comparável na sessão anterior">—</small>';
+ const saldo=ant.pos-a.pos;
+ const texto=saldo>0?'Subiu':saldo<0?'Desceu':'Manteve';
+ const descricao=texto+' · '+ant.pos+'º em '+D.dataAnterior+' → '+a.pos+'º em '+D.sessao;
+ return `<b>${a.pos}</b><small class="mudanca ${saldo>0?'subiu':saldo<0?'desceu':'igual'}" title="${e(descricao)}" aria-label="${e(descricao)}">${saldo>0?'↑ '+saldo:saldo<0?'↓ '+(-saldo):'='}</small>`;
+}
+function selecionarSetor(grupo){
+ const escolhidas=new Set(grupo.filter(a=>a.decisao==='Compra forte'||a.decisao==='Compra').slice(0,10));
+ grupo.forEach((a,j)=>{a.pos=a.serie?j+1:null;a.selecionada=a.lista||escolhidas.has(a)});
+}
+$('referencia').textContent=anteriores.size?'Posição no setor · '+D.sessao+' face a '+D.dataAnterior:'Sem classificação publicada para a sessão anterior.';
 D.setores.forEach((s,i)=>{
  const card=$('sec').children[i+1];card.onclick=()=>mostrar(s.nome);
  card.firstElementChild.textContent=setoresPT[s.nome];
  card.insertAdjacentHTML('beforeend',' · ★ '+lista.filter(a=>a.setor===s.nome).length);
  const grupo=D.acoes.filter(a=>a.setor===s.nome).sort(comparar);
- const fortes=new Set(grupo.filter(a=>a.decisao==='Compra forte').slice(0,10));
- grupo.forEach((a,j)=>{a.pos=a.serie?j+1:null;a.selecionada=a.lista||fortes.has(a)});
+ selecionarSetor(grupo);
 });
 const chave='sp500.watch.v1.'+(D.demo?'demo':'real');
 let watch=new Set();
@@ -604,10 +634,10 @@ function render(){
  const q=$('q').value.trim().toUpperCase();
  const l=D.acoes.filter(a=>q?(a.t+' '+a.nome).toUpperCase().includes(q):
  modo==='watch'?watch.has(a.t):modo==='lista'?a.lista:modo==='todos'||(a.selecionada&&(modo==='sel'||modo===a.setor))).sort(comparar);
- $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compras fortes e lista',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length;
+ $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compra forte, compra e lista fixa',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length;
  if($('det').dataset)$('det').dataset.ativo='';
  $('det').innerHTML='';
- $('tab').innerHTML=l.length?'<table><thead><tr><th>☑<th>Pos. no setor<th>Ação<th aria-sort="other">1 · Decisão e prazo<th>2 · Analistas ↓<small>Compra + Compra forte</small><th>3 · Potencial de lucro ↓<th>Setor<th>Situação financeira<th>Pontos<th>Preço<th>Alvo<th>Formação<th>Tendência<th>G/R<th>No ano<th>Supera setor</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${e(a.pos)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(a.nome)}${a.indice?'':' · fora do índice'}</small><td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${barras(a)}<td>${pct(a.potencial)}<td>${setoresPT[a.setor]}<td>${etiqueta(a)}<td>${e(a.pontos)}<td>${num(a.preco)} ${a.moeda}<small>${e(a.data)}</small><td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td>${padrao(a)}<td>${e(a.tendencia)}<td>${num(a.rr)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
+ $('tab').innerHTML=l.length?'<table><thead><tr><th>☑<th>Pos. no setor<small>Δ diário</small><th>Ação<th aria-sort="other">1 · Decisão e prazo<th>2 · Analistas ↓<small>Compra + Compra forte</small><th>3 · Potencial de lucro ↓<th>Setor<th>Situação financeira<th>Pontos<th>Preço<th>Alvo<th>Formação<th>Tendência<th>G/R<th>YTD<th>Supera setor</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(a.nome)}${a.indice?'':' · fora do índice'}</small><td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${barras(a)}<td>${pct(a.potencial)}<td>${setoresPT[a.setor]}<td>${etiqueta(a)}<td>${e(a.pontos)}<td>${num(a.preco)} ${a.moeda}<small>${e(a.data)}</small><td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td>${padrao(a)}<td>${e(a.tendencia)}<td>${num(a.rr)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
  if(modo==='watch'&&!q){
   for(const t of watch)if(!D.acoes.some(a=>a.t===t)){
    const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>marcar(t,false);$('tab').appendChild(b)
@@ -780,6 +810,76 @@ if(document.addEventListener)document.addEventListener('keydown',ev=>{
 });
 $('q').oninput=()=>render();if($('q').value)render();else mostrar(D.pedido||(watch.size?'watch':'lista'));</script>"""
 
+def comparar_ytd(setor, spy):
+    """Fechos ajustados desde a última sessão do ano anterior até à última sessão comum."""
+    vazio=(None,None,None)
+    if setor is None or spy is None or setor.empty or spy.empty: return vazio
+    def fechos(df):
+        return pd.Series(df.Close.to_numpy(),index=df.index.tz_localize(None).normalize()).dropna().sort_index()
+    base=fechos(spy)
+    if base.empty: return vazio
+    ano=base.index[-1].year
+    anterior=base[base.index.year==ano-1]
+    if anterior.empty: return vazio
+    inicio=anterior.index[-1]
+    serie=fechos(setor)
+    comuns=base.index.intersection(serie.index)
+    if inicio not in comuns or not len(comuns) or comuns.max().year!=ano: return vazio
+    fim=comuns.max()
+    if min(serie[inicio],base[inicio])<=0: return vazio
+    def retorno(c): return round(100*(float(c[fim])/float(c[inicio])-1),2)
+    return retorno(serie),retorno(base),str(fim.date())
+
+def recuperar_sessao(html, data):
+    # Ler apenas JSON, sem executar o conteúdo da página anterior.
+    dec = json.JSONDecoder()
+    resumo = dec.raw_decode(html.split("<script>const D=",1)[1])[0]
+    if resumo.get("demo") is not False:
+        return []
+    bloco = dec.raw_decode(html.split("<script>Object.assign(D,",1)[1])[0]
+    if bloco.get("dataAnterior") == data and bloco.get("rankingAnterior"):
+        return bloco["rankingAnterior"]
+    linhas = [a for a in bloco["acoes"] if a.get("serie")]
+    if not linhas or sum(a.get("data")==data for a in linhas)<=len(linhas)/2:
+        return []
+    campos=("t","setor","data","decisao","prazo","votos","potencial")
+    return [{k:a.get(k) for k in campos} for a in linhas]
+
+def comparar_sessoes(out, px, acoes):
+    ref=px.get("SPY")
+    if ref is None or len(ref)<2:
+        return None,None,[]
+    anterior,hoje=[str(d.date()) for d in ref.index[-2:]]
+    if DEMO:
+        registos=[]
+        for a in acoes:
+            d=px[a["t"]].iloc[:-1]
+            if len(d)<MIN_SESSOES: continue
+            b=analisar(d)
+            dec=b["tecnica"]
+            if dec=="Compra forte" and not ((a.get("media") or 9)<=2 and (a.get("n") or 0)>=10):
+                dec="Compra"
+            pot=round(100*(b["alvo"]/b["preco"]-1),2) if b["alvo"] and b["preco"] else None
+            registos.append(dict(t=a["t"],setor=a["setor"],data=b["data"],decisao=dec,
+                                 prazo=b["prazo"],votos=a.get("votos"),potencial=pot))
+        return hoje,anterior,registos
+    try:
+        if os.getenv("GITHUB_ACTIONS")=="true":
+            repo=os.environ["GITHUB_REPOSITORY"]
+            owner,project=repo.split("/")
+            url=f"https://{owner.lower()}.github.io/{project}/?ranking={int(time.time())}"
+            req=urllib.request.Request(url,headers={"User-Agent":"Dashboard-SP500/1.0"})
+            with urllib.request.urlopen(req,timeout=10) as resposta:
+                html=resposta.read(8*1024*1024).decode("utf-8",errors="ignore")
+        else:
+            html=out.read_text(encoding="utf-8")
+        registos=recuperar_sessao(html,anterior)
+        print("Referência do ranking:",anterior,len(registos),"ações")
+        return hoje,anterior,registos
+    except Exception as exc:
+        print("Sem ranking anterior válido:",type(exc).__name__)
+        return hoje,anterior,[]
+
 def main():
     emp = empresas().drop_duplicates("Symbol")
     indice = set(emp.Symbol)
@@ -821,27 +921,25 @@ def main():
         avisos.append("O fornecedor limitou as consultas financeiras. Alguns perfis ficaram incompletos.")
     avisar("Sem consenso disponível entre as ações consultadas",
            [a["t"] for a in acoes if a["pontos"] >= 3 and a.get("media") is None])
-    def ytd(t):
-        if t not in px or len(px[t])<MIN_SESSOES: return None
-        c=px[t].Close
-        ano=c[c.index.year<c.index[-1].year]
-        return round(float((c.iloc[-1]/ano.iloc[-1]-1)*100),2) if len(ano) else None
-    sp = ytd("SPY"); setores = []
+    _,sp,_ = comparar_ytd(px.get("SPY"),px.get("SPY"))
+    setores = []
     for nome, etf in ETF.items():
-        grupo = [a for a in acoes if a["setor"]==nome]; y = ytd(etf)
+        grupo = [a for a in acoes if a["setor"]==nome]
+        y,referencia,corte=comparar_ytd(px.get(etf),px.get("SPY"))
         for a in grupo:
             a["supera"] = a["ytd"] > y if y is not None and a["ytd"] is not None else None
             a["decisao"] = a["tecnica"]
             # compra forte exige também consenso dos analistas
             if a["tecnica"]=="Compra forte" and not ((a.get("media") or 9)<=2.0 and (a.get("n") or 0)>=10): a["decisao"]="Compra"
-        setores.append(dict(nome=nome, ytd=y, rel=None if y is None or sp is None else y-sp,
-            batem=sum(a["supera"] is True for a in grupo) if y is not None else None, fortes=sum(a["decisao"]=="Compra forte" for a in grupo)))
-    setores.sort(key=lambda s: -(s["ytd"] or -999))
+        setores.append(dict(nome=nome, ytd=y, etf=etf, referencia=referencia, corte=corte, rel=None if y is None else round(y-referencia,2),
+            batem=sum(a["supera"] is True for a in grupo) if y is not None else None, fortes=sum(a["decisao"]=="Compra forte" for a in grupo), compras=sum(a["decisao"]=="Compra" for a in grupo)))
+    setores.sort(key=lambda s: -(s["ytd"] if s["ytd"] is not None else -999))
     mes = dt.datetime.now(dt.timezone.utc).month
     nomes_meses = "Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez".split()
     dados = dict(meses=[nomes_meses[mes-2],nomes_meses[mes-1]],demo=DEMO, data=ultima, total=len(ticks), analisadas=len(acoes),
                  gerado=dt.datetime.now(dt.timezone.utc).strftime("%d/%m/%Y %H:%M UTC"), sp=sp, setores=setores, acoes=acoes+pendentes)
     out = pathlib.Path(__file__).with_name("dashboard.html")
+    sessao,dataAnterior,rankingAnterior=comparar_sessoes(out,px,acoes)
     def serializar(obj):
         return json.dumps(obj, default=float, separators=(",",":"),allow_nan=False).replace("<","\\u003c")
     calendarios, blocos = {}, []
@@ -853,7 +951,7 @@ def main():
         blocos.append(f'<script type="application/json" id="graf-{a["graf"]}">'+serializar([cal,*valores])+'</script>')
     dados["calendarios"]=list(calendarios)
     resumo={k:v for k,v in dados.items() if k not in ("calendarios","acoes")}
-    pagina=HTML.replace("__RESUMO__",serializar(resumo)).replace("__DADOS__",serializar(dict(acoes=dados["acoes"],calendarios=dados["calendarios"])))
+    pagina=HTML.replace("__RESUMO__",serializar(resumo)).replace("__DADOS__",serializar(dict(acoes=dados["acoes"],calendarios=dados["calendarios"],sessao=sessao,dataAnterior=dataAnterior,rankingAnterior=rankingAnterior)))
     out.write_text(pagina+"".join(blocos),encoding="utf-8")
     print("Criado:", out, "|", len(acoes), "ações"); 
     if not DEMO and not os.getenv("CI"): webbrowser.open(out.resolve().as_uri())
