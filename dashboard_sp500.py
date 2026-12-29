@@ -1,6 +1,7 @@
 """Dashboard técnico do S&P 500. Uso: python dashboard_sp500.py  (--demo = dados fictícios)"""
 import sys, io, json, datetime as dt, webbrowser, pathlib, urllib.request
-from concurrent.futures import ThreadPoolExecutor
+import os, time, tempfile
+MIN_SESSOES = 210
 import numpy as np, pandas as pd
 DEMO = "--demo" in sys.argv
 ETF = {"Energy":"XLE","Materials":"XLB","Industrials":"XLI","Consumer Discretionary":"XLY","Consumer Staples":"XLP","Health Care":"XLV","Financials":"XLF","Information Technology":"XLK","Communication Services":"XLC","Utilities":"XLU","Real Estate":"XLRE"}
@@ -9,7 +10,7 @@ def empresas():
     if DEMO:
         return pd.DataFrame([(f"D{i:03d}", f"Empresa fictícia {i}", list(ETF)[i % 11]) for i in range(220)], columns=["Symbol","Security","GICS Sector"])
     req = urllib.request.Request("https://en.wikipedia.org/wiki/List_of_S%26P_500_companies", headers={"User-Agent":"Mozilla/5.0"})
-    t = pd.read_html(io.StringIO(urllib.request.urlopen(req).read().decode()))[0]
+    t = pd.read_html(io.StringIO(urllib.request.urlopen(req, timeout=30).read().decode()))[0]
     t["Symbol"] = t["Symbol"].str.replace(".", "-", regex=False)
     return t[["Symbol","Security","GICS Sector"]]
 
@@ -21,8 +22,51 @@ def cotacoes(ticks):
             out[t] = pd.DataFrame({"Close":c,"High":c*1.01,"Low":c*.99,"Volume":r.integers(1e6,5e6,len(idx))}, index=idx)
         return out
     import yfinance as yf
-    d = yf.download(ticks, period="2y", auto_adjust=True, group_by="ticker", threads=True, progress=False)
-    return {t: d[t].dropna() for t in ticks if t in d.columns.get_level_values(0)}
+    # Um único processo usa esta cache. Evita contenção com outras execuções.
+    global _cache_yf
+    _cache_yf = tempfile.TemporaryDirectory(prefix="sp500-yf-")
+    yf.set_tz_cache_location(_cache_yf.name)
+    ticks = list(dict.fromkeys(ticks))
+    out = {}
+    campos = ["Close", "High", "Low", "Volume"]
+
+    def obter(lote):
+        try:
+            dados = yf.download(lote, period="2y", auto_adjust=True, group_by="ticker",
+                                threads=False, progress=False, timeout=15)
+        except Exception as exc:
+            print(f"Erro na recolha de {len(lote)} símbolo(s): {exc}", flush=True)
+            return
+        if dados is None or dados.empty:
+            return
+        for t in lote:
+            if isinstance(dados.columns, pd.MultiIndex):
+                if t not in dados.columns.get_level_values(0):
+                    continue
+                df = dados[t]
+            elif len(lote) == 1:
+                df = dados
+            else:
+                continue
+            if not set(campos).issubset(df.columns):
+                continue
+            df = df[campos].replace([np.inf, -np.inf], np.nan).dropna().sort_index()
+            df = df[~df.index.duplicated(keep="last")]
+            if not df.empty:
+                out[t] = df
+
+    for i in range(0, len(ticks), 50):
+        obter(ticks[i:i+50])
+    # O yfinance pode devolver colunas vazias sem lançar uma exceção.
+    for tentativa in (2, 3):
+        faltam = [t for t in ticks if t not in out]
+        if not faltam:
+            break
+        print(f"Tentativa {tentativa}/3: {', '.join(faltam)}", flush=True)
+        time.sleep(2 ** (tentativa - 1))
+        for t in faltam:
+            obter([t])
+    return out
 
 def pivots(s, k=5, maior=True):
     f = max if maior else min
@@ -104,42 +148,64 @@ HTML = """<!doctype html><html lang=pt><meta charset=utf-8><meta name=viewport c
 <style>body{font:14px system-ui;margin:0;padding:16px;background:#f4f7f8;color:#112c43}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 .c{background:#fff;border-radius:8px;padding:12px;cursor:pointer;border:2px solid transparent}.c:hover{border-color:#00746c}table{width:100%;border-collapse:collapse;background:#fff}
 td,th{padding:6px;border-bottom:1px solid #dde5e8;text-align:left}tbody tr{cursor:pointer}.w{overflow-x:auto}.p{color:#00746c}.n{color:#b44130}input{padding:8px;margin:10px 0}</style>
-<h1>S&amp;P 500 · análise técnica</h1><p id=info></p><div class=g id=sec></div><input id=q placeholder="Procurar ticker"><h2 id=tit></h2><div class=w id=tab></div><div id=det></div>
+<h1>S&amp;P 500 · análise técnica</h1><p id=info></p><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><div class=g id=sec></div><input id=q placeholder="Procurar ticker"><h2 id=tit></h2><div class=w id=tab></div><div id=det></div>
 <script>const D=__DADOS__;const $=i=>document.getElementById(i),e=x=>String(x??'—').replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),pc=x=>x==null?'—':`<span class=${x>=0?'p':'n'}>${x.toFixed(1)}%</span>`;
-$('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO: dados fictícios.</b> ':'')+`Fecho de ${e(D.data)} · ${D.acoes.length} ações · S&amp;P 500 no ano: ${pc(D.sp)}. Regras automáticas; não é aconselhamento financeiro.`;
-for(const s of D.setores){const d=document.createElement('div');d.className='c';d.innerHTML=`<b>${e(s.nome)}</b><br>Setor no ano: ${pc(s.ytd)}<br>Contra o S&amp;P: ${pc(s.rel)}<br>${s.batem} ações superam o setor<br>${s.fortes} compras fortes`;d.onclick=()=>top10(s.nome);$('sec').appendChild(d)}
-function tabela(l,t){$('tit').textContent=t;$('det').innerHTML='';$('tab').innerHTML=l.length?'<table><thead><tr><th>#<th>Ação<th>Preço<th>No ano<th>Supera setor<th>Tendência<th>Formação<th>Alvo<th>G/R<th>Analistas<th>Decisão</tr></thead><tbody>'+l.map((a,i)=>`<tr data-t="${e(a.t)}"><td>${i+1}<td><b>${e(a.t)}</b> ${e(a.nome)}<td>${a.preco}<td>${pc(a.ytd)}<td>${a.supera?'Sim':'Não'}<td>${a.tendencia}<td>${a.formacao}<td>${e(a.alvo)}<td>${e(a.rr)}<td>${a.media?a.media.toFixed(2)+' ('+e(a.n)+')':'—'}<td><b>${a.decisao}</b>`).join('')+'</tbody></table>':'Nenhuma ação cumpre os critérios hoje.';
+$('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO: dados fictícios.</b> ':'')+`Última sessão disponível: ${e(D.data)} · S&amp;P 500 no ano: ${pc(D.sp)}. Regras automáticas; não é aconselhamento financeiro.`;
+const estado=$('estado');
+estado.innerHTML='<b>'+D.acoes.length+' de '+D.total+' ações analisadas</b> · Gerado em '+e(D.gerado)+'<br>'+
+D.avisos.map(x=>'<span class=n>'+e(x)+'</span>').join('<br>');
+for(const s of D.setores){const d=document.createElement('div');d.className='c';d.innerHTML=`<b>${e(s.nome)}</b><br>Setor no ano: ${pc(s.ytd)}<br>Contra o S&amp;P: ${pc(s.rel)}<br>${s.batem==null?'Comparação indisponível':s.batem+' ações superam o setor'}<br>${s.fortes} compras fortes`;d.onclick=()=>top10(s.nome);$('sec').appendChild(d)}
+function tabela(l,t){$('tit').textContent=t;$('det').innerHTML='';$('tab').innerHTML=l.length?'<table><thead><tr><th>#<th>Ação<th>Preço<th>No ano<th>Supera setor<th>Tendência<th>Formação<th>Alvo<th>G/R<th>Analistas<th>Decisão</tr></thead><tbody>'+l.map((a,i)=>`<tr data-t="${e(a.t)}"><td>${i+1}<td><b>${e(a.t)}</b> ${e(a.nome)}<td>${a.preco}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}<td>${a.tendencia}<td>${a.formacao}<td>${e(a.alvo)}<td>${e(a.rr)}<td>${a.media?a.media.toFixed(2)+' ('+e(a.n)+')':'—'}<td><b>${a.decisao}</b>`).join('')+'</tbody></table>':'Nenhuma ação cumpre os critérios hoje.';
 for(const r of document.querySelectorAll('tbody tr'))r.onclick=()=>detalhe(r.dataset.t)}
 function top10(s){const l=D.acoes.filter(a=>a.setor==s&&a.decisao=='Compra forte').sort((a,b)=>b.pontos-a.pontos||a.media-b.media||(b.rr||0)-(a.rr||0)).slice(0,10);tabela(l,`${s}: compras fortes (${l.length} de 10)`)}
 function detalhe(t){const a=D.acoes.find(x=>x.t==t),v=a.serie,mn=Math.min(...v),mx=Math.max(...v),pts=v.map((y,i)=>`${i*5},${150-(y-mn)/(mx-mn||1)*140}`).join(' ');
-$('det').innerHTML=`<h2>${e(a.t)} · ${a.decisao} (${a.pontos} pontos)</h2><svg viewBox="0 0 600 160" style="width:100%;background:#fff"><polyline fill=none stroke="#112c43" stroke-width=2 points="${pts}"/></svg><p>Tendência ${a.tendencia} (média 50: ${e(a.m50)}; média 200: ${e(a.m200)}). ${a.formacao}. Alvo ${e(a.alvo)} (${a.origem}); stop ${a.stop}; ganho/risco ${e(a.rr)}. Alvo médio dos analistas: ${e(a.alvoA&&a.alvoA.toFixed(2))}. <a target=_blank href="https://finance.yahoo.com/quote/${e(a.t)}/analysis">Ver analistas</a></p><table>`+a.ind.map(i=>`<tr><td>${i[0]}<td>${i[1]}<td class=${i[2]<0?'n':'p'}>${i[2]>0?'Favorável':i[2]<0?'Desfavorável':'Neutro'}`).join('')+'</table>';$('det').scrollIntoView()}
+$('det').innerHTML=`<h2>${e(a.t)} · ${a.decisao} (${a.pontos} pontos)</h2><svg viewBox="0 0 600 160" style="width:100%;background:#fff"><polyline fill=none stroke="#112c43" stroke-width=2 points="${pts}"/></svg><p>Sessão de ${e(a.data)} · Tendência ${a.tendencia} (média 50: ${e(a.m50)}; média 200: ${e(a.m200)}). ${a.formacao}. Alvo ${e(a.alvo)} (${a.origem}); stop ${a.stop}; ganho/risco ${e(a.rr)}. Alvo médio dos analistas: ${e(a.alvoA&&a.alvoA.toFixed(2))}. <a target=_blank href="https://finance.yahoo.com/quote/${e(a.t)}/analysis">Ver analistas</a></p><table>`+a.ind.map(i=>`<tr><td>${i[0]}<td>${i[1]}<td class=${i[2]<0?'n':'p'}>${i[2]>0?'Favorável':i[2]<0?'Desfavorável':'Neutro'}`).join('')+'</table>';$('det').scrollIntoView()}
 $('q').oninput=ev=>{const v=ev.target.value.toUpperCase();v&&tabela(D.acoes.filter(a=>a.t.startsWith(v)).slice(0,30),'Pesquisa')};</script>"""
 
 def main():
     emp = empresas(); ticks = list(emp.Symbol); px = cotacoes(ticks+list(ETF.values())+["SPY"])
+    avisos = []
+    def avisar(rotulo, itens):
+        if itens:
+            mensagem = f"{rotulo} ({len(itens)}): " + ", ".join(itens)
+            avisos.append(mensagem)
+            print(mensagem, flush=True)
+    avisar("Ações sem cotações válidas após 3 tentativas", [t for t in ticks if t not in px])
+    avisar("Histórico inferior a 210 sessões", [f"{t} ({len(px[t])})" for t in ticks
+                                              if t in px and len(px[t]) < MIN_SESSOES])
+    avisar("Referências sem histórico suficiente", [t for t in [*ETF.values(), "SPY"]
+                                                   if t not in px or len(px[t]) < MIN_SESSOES])
     acoes = []
     for _, x in emp.iterrows():
         d = px.get(x.Symbol)
-        if d is None or len(d) < 210: continue
+        if d is None or len(d) < MIN_SESSOES: continue
         acoes.append(dict(t=x.Symbol, nome=x.Security, setor=x["GICS Sector"], **analisar(d)))
     if not acoes: sys.exit("Não foi possível obter cotações. Verifique a ligação e atualize o yfinance.")
-    with ThreadPoolExecutor(4) as pool: list(pool.map(analistas, acoes))
+    ultima = max(a["data"] for a in acoes)
+    avisar("Sessão anterior à mais recente", [f"{a['t']} ({a['data']})" for a in acoes if a["data"] < ultima])
+    for a in acoes:
+        analistas(a)
+    avisar("Sem consenso disponível entre as ações consultadas",
+           [a["t"] for a in acoes if a["pontos"] >= 3 and a.get("media") is None])
     def ytd(t):
-        return analisar(px[t])["ytd"] if t in px and len(px[t])>=210 else None
+        return analisar(px[t])["ytd"] if t in px and len(px[t])>=MIN_SESSOES else None
     sp = ytd("SPY"); setores = []
     for nome, etf in ETF.items():
         grupo = [a for a in acoes if a["setor"]==nome]; y = ytd(etf)
         for a in grupo:
-            a["supera"] = y is not None and a["ytd"] is not None and a["ytd"]>y
+            a["supera"] = a["ytd"] > y if y is not None and a["ytd"] is not None else None
             a["decisao"] = a["tecnica"]
             # compra forte exige também consenso dos analistas
             if a["tecnica"]=="Compra forte" and not ((a.get("media") or 9)<=2.0 and (a.get("n") or 0)>=10): a["decisao"]="Compra"
         setores.append(dict(nome=nome, ytd=y, rel=None if y is None or sp is None else y-sp,
-            batem=sum(a["supera"] for a in grupo), fortes=sum(a["decisao"]=="Compra forte" for a in grupo)))
+            batem=sum(a["supera"] is True for a in grupo) if y is not None else None, fortes=sum(a["decisao"]=="Compra forte" for a in grupo)))
     setores.sort(key=lambda s: -(s["ytd"] or -999))
-    dados = dict(demo=DEMO, data=max(a["data"] for a in acoes), sp=sp, setores=setores, acoes=acoes)
+    dados = dict(demo=DEMO, data=ultima, avisos=avisos, total=len(ticks),
+                 gerado=dt.datetime.now(dt.timezone.utc).strftime("%d/%m/%Y %H:%M UTC"), sp=sp, setores=setores, acoes=acoes)
     out = pathlib.Path(__file__).with_name("dashboard.html")
     out.write_text(HTML.replace("__DADOS__", json.dumps(dados, default=float).replace("<","\\u003c").replace("NaN","null")), encoding="utf-8")
     print("Criado:", out, "|", len(acoes), "ações"); 
-    if not DEMO: webbrowser.open(out.resolve().as_uri())
-main()
+    if not DEMO and not os.getenv("CI"): webbrowser.open(out.resolve().as_uri())
+
+if __name__ == "__main__":
+    main()
