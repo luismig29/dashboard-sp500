@@ -845,7 +845,11 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <h1>S&amp;P and All world indexes stocks analysis</h1><p id=info></p><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><h2 style="margin:8px 0">Setores</h2><div class=g id=sec></div>
 <button id=watch></button><small id=memoria>As ações da lista fixa começam assinaladas na Watch List. Podes marcar ou desmarcar qualquer ação. As alterações ficam guardadas neste navegador. A estrela identifica a lista fixa. Clica na ação para abrir o gráfico. Clica nas barras dos analistas ou no gráfico de preço para consultar a empresa, as notícias e os riscos.</small>
 <dialog id=ficha><form method=dialog><button>Fechar ×</button></form><div id=corpo></div></dialog>
-<p><input id=q placeholder="Procurar símbolo ou empresa"></p>
+<div class="controlo"><input id=q type=search maxlength=100 placeholder="Nome da empresa ou ticker" aria-label="Pesquisar todas as ações"><button id=buscarYahoo>Pesquisar no Yahoo Finance</button></div>
+<small>A pesquisa por nome ou ticker ignora os filtros. Apaga o texto para voltar à seleção anterior.</small>
+<details><summary>Como ativar a pesquisa externa</summary><p>Na página publicada, executa no computador <code>python dashboard_sp500.py --pesquisa</code> e mantém o terminal aberto. O serviço local requer pandas, numpy e yfinance. Se necessário, autoriza a ligação local no navegador.</p>
+<p>Escreve o nome ou símbolo, escolhe «Pesquisar no Yahoo Finance» e seleciona a ação. Só a consulta externa envia o texto pesquisado ao fornecedor. Marca a caixa na tabela para guardar uma cópia no navegador. Repete a consulta para atualizar as cotações externas. Estas ações ficam fora do ranking diário dos índices.</p></details>
+<div id=resultadosYahoo role=status></div>
 <details><summary>Como interpretar a ordem e o potencial de lucro</summary>
 <p>A ordenação começa pela decisão (Compra forte, Compra, Manter e Venda), seguida pela qualidade ajustada ao risco: maior Ganho/Risco (G/R), maior Potencial em ATR, confluência de prazo (Ambos, Curto prazo e Médio prazo), apoio dos analistas (%) e, por fim, ordem alfabética do símbolo. Os valores indisponíveis ficam no fim do grupo em que o critério é aplicado. A posição compara todas as ações analisadas no mesmo setor.</p>
 <p>A percentagem soma os votos de Compra e Compra forte e divide pelo total das cinco categorias. A ordenação usa a fração antes do arredondamento. A opinião mais votada continua visível junto às barras.</p>
@@ -875,7 +879,8 @@ const estado=$('estado');
 estado.innerHTML='<b>'+D.analisadas+' de '+D.total+' ações analisadas</b> · Atualizado em '+e(D.gerado);
 for(const s of D.setores){const d=document.createElement('div');d.className='c';d.innerHTML=`<b>${e(s.nome)}</b><br>Setor (${e(s.etf)}) YTD · ${fmtYtd(s.ytd)}<br>S&amp;P 500 (SPY) YTD · ${fmtYtd(s.referencia)}<br>Diferença · ${fmtYtd(s.rel,' p.p.')}<br><span class="batem">${s.batem==null?'Comparação indisponível':s.batem+' ações superam o setor'}</span><br><span class="sinais"><b>Compra forte · ${s.fortes}</b><br>Compra · ${s.compras}</span>`;d.onclick=()=>mostrar(s.nome);$('sec').appendChild(d)}
 const setoresPT={'Information Technology':'Tecnologia','Energy':'Energia','Materials':'Materiais','Industrials':'Indústria','Consumer Discretionary':'Consumo discricionário','Consumer Staples':'Consumo básico','Health Care':'Saúde','Financials':'Finanças','Communication Services':'Comunicações','Utilities':'Serviços públicos','Real Estate':'Imobiliário'};
-const cores=Object.fromEntries(Object.keys(setoresPT).map((k,i)=>[k,['#335ac7','#b85b08','#8d45af','#53647a','#ba367a','#648016','#007f73','#1476a9','#704acb','#9a7500','#9b4430'][i]]));
+setoresPT.Outro='Sem setor identificado';
+const cores=Object.fromEntries(Object.keys(setoresPT).map((k,i)=>[k,['#335ac7','#b85b08','#8d45af','#53647a','#ba367a','#648016','#007f73','#1476a9','#704acb','#9a7500','#9b4430','#657888'][i]]));
 D.setores.forEach((s,i)=>{const c=$('sec').children[i];if(c.style)c.style.borderLeft="6px solid "+cores[s.nome];c.firstElementChild.textContent=setoresPT[s.nome];c.onclick=()=>{D.pedido=s.nome}});
 $('watch').innerHTML='<b>☑ Watch List</b><br>A carregar ações…';
 $('sec').prepend($('watch'));
@@ -964,6 +969,7 @@ function contador(){
 }
 function marcar(t,ativo){
  if(ativo)watch.add(t);else watch.delete(t);
+ salvarExterna(D.acoes.find(a=>a.t===t));
  try{localStorage.setItem(chave,JSON.stringify([...watch]))}catch{avisoLocal()}
  contador();
  if(modo==='watch'&&!$('q').value.trim())render();
@@ -1234,10 +1240,10 @@ for(const [id,valor] of [['minGR1',1],['minGR',2],['minGR15',1.5]]){
 }
 $('universo').value='msci+ftse100+600';
 $('universo').onchange=filtrar;
-$('limpar').onclick=()=>{condicoes=[];minimoGR=0;sincronizarGR();guardarVista();editorFiltro();capsAtivas.clear();$('universo').value='todos';$('q').value='';filtrar()};
+$('limpar').onclick=()=>{sequencia++;$('resultadosYahoo').textContent='';condicoes=[];minimoGR=0;sincronizarGR();guardarVista();editorFiltro();capsAtivas.clear();$('universo').value='todos';$('q').value='';filtrar()};
 $('universo').hidden=false;
 $('cobertura').textContent='Universo carregado · '+[...new Set(D.acoes.flatMap(a=>a.indices||[a.origemIndice]).filter(Boolean))].map(x=>({ftse100:'FTSE 100',msci:'MSCI World (amostra)'}[x]||'S&P '+x)).join(', ')+' + lista fixa';
-function mostrar(id){setorInteiro=false;modo=id;$('q').value='';render()}
+function mostrar(id){sequencia++;$('resultadosYahoo').textContent='';setorInteiro=false;modo=id;$('q').value='';render()}
 let linhasCSV=[];
 function csvTabela(linhas){
  const sim=x=>x?'Sim':'Não';
@@ -1289,12 +1295,12 @@ function cobertura(l){
 function render(){
  pintarCriterios();
 
- const q=$('q').value.trim().toUpperCase();
+ const q=termoBusca($('q').value)||normalizarBusca($('q').value);
  const emSetor=!!setoresPT[modo]&&!q;
  $('abrirSetor').hidden=!emSetor;
  $('abrirSetor').textContent=setorInteiro?'Ver seleção do setor':'Ver todas as empresas do setor';
- const universoCap=D.acoes.filter(a=>passa(a,true));
- const base=universoCap.filter(a=>q?(a.t+' '+a.nome).toUpperCase().includes(q):
+ const universoCap=q?D.acoes:D.acoes.filter(a=>passa(a,true)||(modo==='watch'&&a.externa));
+ const base=universoCap.filter(a=>q?corresponde(a,q):
  modo==='watch'?watch.has(a.t):modo==='lista'?a.lista:modo==='todos'||(modo==='sel'?a.selecionada:modo===a.setor&&(a.selecionada||setorInteiro)));
  for(const b of $('caps').children){
   const universo=emSetor&&!setorInteiro?universoCap.filter(a=>a.setor===modo):base;
@@ -1302,9 +1308,9 @@ function render(){
   const total=emSetor&&!setorInteiro?alvo.sort(comparar).filter(a=>a.decisao.startsWith('Compra')).slice(0,10):alvo;
   b.textContent=b.nomeCap+' · '+(total.length+(total===alvo?0:alvo.filter(a=>a.lista&&!total.includes(a)).length))
  }
- const l=base.filter(a=>passa(a)).sort(compararVista);
+ const l=base.filter(a=>q||passa(a)||(modo==='watch'&&a.externa)).sort((a,b)=>(q?Number(b.t===q)-Number(a.t===q):0)||compararVista(a,b));
  cobertura(l);
- $('infoCap').textContent=(emSetor&&!setorInteiro?'Até 10 compras e lista fixa. ':'')+(!capsAtivas.size?'':[...capsAtivas].join(' + ')+' · '+l.length+' nesta vista de '+D.acoes.filter(incluirCap).length+' no total.');
+ $('infoCap').textContent=q?'Pesquisa em todas as ações · filtros suspensos':(emSetor&&!setorInteiro?'Até 10 compras e lista fixa. ':'')+(!capsAtivas.size?'':[...capsAtivas].join(' + ')+' · '+l.length+' nesta vista de '+D.acoes.filter(incluirCap).length+' no total.');
 
  linhasCSV=l;
  $('exportar').disabled=!l.length;
@@ -1312,7 +1318,7 @@ function render(){
  $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compra forte, compra e lista fixa',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length;
  if($('det').dataset)$('det').dataset.ativo='';
  $('det').innerHTML='';
- $('tab').innerHTML=l.length?'<table><colgroup><col style="width:2.000000%"><col style="width:4.000000%"><col style="width:8.095238%"><col style="width:5.619048%"><col style="width:3.619048%"><col style="width:5.047619%"><col style="width:6.190476%"><col style="width:7.428571%"><col style="width:3.523810%"><col style="width:4.857143%"><col style="width:5.047619%"><col style="width:4.476190%"><col style="width:4.476190%"><col style="width:6.857143%"><col style="width:6.095238%"><col style="width:4.000000%"><col style="width:4.380952%"><col style="width:5.619048%"><col style="width:4.476190%"><col style="width:4.190476%"></colgroup><thead><tr><th>☑</th>'+cabecalhos()+'</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):' · fora do índice'}</small><td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${pts(a.pontos)}${a.serie?'<small class="notaPt">Indic. '+pts(a.ind.reduce((n,i)=>n+i[2],0))+'</small>':''}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${e(a.formacao)} ${a.serie?'<small>'+pts(a.pontosFormacao)+' pts</small>':''}<td>${barras(a)}<td>${num(a.rr)}<td>${pct(a.potencial)}<td class="campoCap">${capital(a)}<td>${num(a.preco)} ${a.moeda}<td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${a.avaliacao==='Subvalorizada'?'Subvaloriz.':e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${volumeDiario(a)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?(watch.size?'Nenhuma ação marcada corresponde aos filtros. Usa «Limpar filtros» para ver a lista completa.':'Marca uma ação em Todas as ações para a veres aqui.'):'Sem resultados.';
+ $('tab').innerHTML=l.length?'<table><colgroup><col style="width:2.000000%"><col style="width:4.000000%"><col style="width:8.095238%"><col style="width:5.619048%"><col style="width:3.619048%"><col style="width:5.047619%"><col style="width:6.190476%"><col style="width:7.428571%"><col style="width:3.523810%"><col style="width:4.857143%"><col style="width:5.047619%"><col style="width:4.476190%"><col style="width:4.476190%"><col style="width:6.857143%"><col style="width:6.095238%"><col style="width:4.000000%"><col style="width:4.380952%"><col style="width:5.619048%"><col style="width:4.476190%"><col style="width:4.190476%"></colgroup><thead><tr><th>☑</th>'+cabecalhos()+'</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):a.externa?' · Yahoo Finance':' · fora do índice'}</small>${a.externa?'<small>Externa · '+e(a.data)+'</small>':''}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${pts(a.pontos)}${a.serie?'<small class="notaPt">Indic. '+pts(a.ind.reduce((n,i)=>n+i[2],0))+'</small>':''}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${e(a.formacao)} ${a.serie?'<small>'+pts(a.pontosFormacao)+' pts</small>':''}<td>${barras(a)}<td>${num(a.rr)}<td>${pct(a.potencial)}<td class="campoCap">${capital(a)}<td>${num(a.preco)} ${a.moeda}<td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${a.avaliacao==='Subvalorizada'?'Subvaloriz.':e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${volumeDiario(a)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?(watch.size?'Nenhuma ação marcada corresponde aos filtros. Usa «Limpar filtros» para ver a lista completa.':'Marca uma ação em Todas as ações para a veres aqui.'):'Sem resultados.';
  if(modo==='watch'&&!q){
   for(const t of watch)if(!D.acoes.some(a=>a.t===t)){
    const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>marcar(t,false);$('tab').appendChild(b)
@@ -1415,6 +1421,8 @@ function padrao(a){
  return e(a.formacao)+(v!=null?'<small>Alvo '+num(v)+' '+a.moeda+' · '+pct(a.potencial)+'</small>':a.linhas.length?'<small>Sem alvo ativo</small>':'')
 }
 function historico(a){
+ if(Array.isArray(a.graf))return;
+ if(a.historicoExt){prepararGrafico(a,...a.historicoExt);return}
  if(typeof a.graf!=='number')return;
  const el=$('graf-'+a.graf);
  if(!el){
@@ -1428,6 +1436,9 @@ function historico(a){
    return false
  }
  const [cal,c,k,vol]=JSON.parse(el.textContent);
+ prepararGrafico(a,D.calendarios[cal],c,k,vol);
+}
+function prepararGrafico(a,datas,c,k,vol){
  const media=(v,n)=>{let soma=0;return v.map((x,i)=>{
    soma+=x||0;if(i>=n)soma-=v[i-n]||0;
    return i<n-1||v[i-n+1]==null?null:soma/n
@@ -1443,7 +1454,7 @@ function historico(a){
   return up+down?100*up/(up+down):null
  });
  let obv=0;
- a.graf=[D.calendarios[cal],c,ema(c,2/21),media(c,50),media(c,200),macd,ema(macd,.2),rsi,k,media(k,3),
+ a.graf=[datas,c,ema(c,2/21),media(c,50),media(c,200),macd,ema(macd,.2),rsi,k,media(k,3),
  vol.map(x=>x/1e6),vol.map((x,i)=>(obv+=Math.sign(dif[i])*x)/1e6),sub(media(c,10),media(c,30)).map((v,i)=>v==null||!media(c,30)[i]?null:100*v/media(c,30)[i]),c.map((x,i)=>i<10?null:x-c[i-10])];
 }
 function detalhe(t){
@@ -1539,7 +1550,90 @@ function grafico(a,meses){
 if(document.addEventListener)document.addEventListener('keydown',ev=>{
  if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('.analiseVotos,#precoGraf svg')){ev.preventDefault();ev.target.click?ev.target.click():ev.target.onclick()}
 });
-$('q').oninput=()=>render();modo=D.pedido||'todos';filtrar();</script>"""
+function normalizarBusca(s){
+ return String(s||"").normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim().toUpperCase().split(/\\s+/).join(' ')
+}
+function termoBusca(s){
+ const x=normalizarBusca(s);
+ return x==='AMSL'||x==='AMSL.AS'?x.replace('AMSL','ASML'):x.replace(/\\.(O|K)$/,'')
+}
+function corresponde(a,q){
+ const simbolo=normalizarBusca(a.t);
+ return simbolo.includes(q)||simbolo.replaceAll('-','.').includes(q)||normalizarBusca(a.nome).includes(q)
+}
+const cacheExt=chave+'.externa.';
+function salvarExterna(a){
+ if(!a?.externa)return;
+ try{
+ if(watch.has(a.t))localStorage.setItem(cacheExt+a.t,JSON.stringify({...a,graf:null}));
+ else localStorage.removeItem(cacheExt+a.t)
+ }catch{avisoLocal()}
+}
+for(const t of watch){
+ if(D.acoes.some(a=>a.t===t))continue;
+ try{
+  const salvo=JSON.parse(localStorage.getItem(cacheExt+t)||'null');
+  if(salvo?.externa&&salvo.t===t&&Array.isArray(salvo.historicoExt))D.acoes.push(salvo)
+ }catch{}
+}
+let sequencia=0;
+async function consultarYahoo(tipo,q){
+ const ctrl=new AbortController(),tempo=setTimeout(()=>ctrl.abort(),45000);
+ try{
+ const r=await fetch('http://127.0.0.1:8765/'+tipo+'?q='+encodeURIComponent(q),{headers:{'X-Pesquisa':'1'},signal:ctrl.signal,credentials:'omit',redirect:'error'});
+ if(!r.ok)throw Error();
+ return await r.json()
+ }catch{return {erro:'Serviço local indisponível. Consulta «Como ativar» e verifica a permissão de acesso à rede local.'}}
+ finally{clearTimeout(tempo)}
+}
+async function procurarFora(t){
+ const q=$('q').value.trim(),id=++sequencia,box=$('resultadosYahoo');
+ if(!q&&!t){box.textContent='Escreve primeiro um nome ou símbolo.';return}
+ if(D.demo){box.textContent='A demonstração só contém dados fictícios. A consulta externa funciona na versão publicada com o serviço local.';return}
+ box.textContent=t?'A analisar '+t+'…':'A consultar o Yahoo Finance…';
+ const dados=await consultarYahoo(t?'acao':'procurar',t||q);
+ if(id!==sequencia)return;
+ box.textContent='';
+ if(dados.erro){
+  box.textContent=dados.erro;
+  const candidato=termoBusca(q);
+  if(!t&&/^[A-Z0-9][A-Z0-9.-]{0,24}$/.test(candidato)&&!dados.erro.startsWith('Serviço local')){
+    const b=document.createElement('button');b.textContent='Tentar diretamente '+candidato;b.onclick=()=>procurarFora(candidato);box.appendChild(b)
+  }
+  return
+ }
+ if(t){
+  if(dados.t!==t||!dados.externa||!Array.isArray(dados.historicoExt)){box.textContent='Dados inválidos.';return}
+  dados.apoio=fracaoCompra(dados.votos);
+  const i=D.acoes.findIndex(a=>a.t===t);
+  if(i<0)D.acoes.push(dados);else if(D.acoes[i].externa)D.acoes[i]=dados;
+  salvarExterna(dados);
+  $('q').value=t;render();
+  box.textContent='Análise de '+t+' · '+dados.data+'. Marca a caixa na tabela para guardar na Watch List.';
+  $('tit').scrollIntoView();return
+ }
+ const vistos=new Set();
+ const adicionar=(simbolo,nome,bolsa)=>{
+  if(vistos.has(simbolo))return;
+  vistos.add(simbolo);
+  const b=document.createElement('button');
+  b.textContent=[simbolo,nome,bolsa].filter(Boolean).join(' · ');
+  b.onclick=()=>{
+    if(D.acoes.some(a=>a.t===simbolo&&!a.externa)){
+     $('q').value=simbolo;box.textContent='';render();$('tit').scrollIntoView()
+    }else procurarFora(simbolo)
+  };
+  box.appendChild(b)
+ };
+ for(const a of dados)adicionar(a.t,a.nome,a.bolsa);
+ const simbolo=termoBusca(q);
+ if(/^[A-Z0-9][A-Z0-9.-]{0,24}$/.test(simbolo))adicionar(simbolo,'Consultar símbolo diretamente','');
+ if(!vistos.size)box.textContent='Nenhuma ação encontrada. Tenta o símbolo da bolsa.'
+}
+$('buscarYahoo').onclick=()=>procurarFora();
+$('q').onkeydown=ev=>{if(ev.key==='Enter'&&$('q').value.trim())$('tit').scrollIntoView()};
+$('q').oninput=()=>{sequencia++;$('resultadosYahoo').textContent='';render()};
+modo=D.pedido||'todos';filtrar();</script>"""
 
 def comparar_ytd(setor, spy):
     """Fechos ajustados desde a última sessão do ano anterior até à última sessão comum."""
@@ -1610,6 +1704,108 @@ def comparar_sessoes(out, px, acoes):
     except Exception as exc:
         print("Sem ranking anterior válido:",type(exc).__name__)
         return hoje,anterior,[]
+
+def consultar_acao(t):
+    import yfinance as yf
+    import re
+    empresa=yf.Ticker(t)
+    d=empresa.history(period="2y",interval="1d",auto_adjust=True,timeout=12,raise_errors=True)
+    d=d[["Close","High","Low","Volume"]].replace([np.inf,-np.inf],np.nan).dropna().sort_index()
+    d=d[~d.index.duplicated(keep="last")]
+    if d.empty or d.Close.iloc[-1]<=0: raise ValueError("Sem cotações válidas")
+    try: i=empresa.info or {}
+    except Exception: i={}
+    try: meta=empresa.history_metadata or {}
+    except Exception: meta={}
+    if (i.get("quoteType") or meta.get("instrumentType") or "EQUITY")!="EQUITY":
+        raise ValueError("Escolhe uma ação")
+    mapa={"Technology":"Information Technology","Healthcare":"Health Care","Financial Services":"Financials",
+          "Consumer Cyclical":"Consumer Discretionary","Consumer Defensive":"Consumer Staples","Basic Materials":"Materials"}
+    setor=mapa.get(i.get("sector"),i.get("sector"))
+    moeda=i.get("currency") or meta.get("currency") or "—"
+    if not re.fullmatch(r"[a-zA-Z]{3,5}",moeda): moeda="—"
+    a=dict(t=t,nome=i.get("longName") or i.get("shortName") or meta.get("longName") or t,
+           setor=setor if setor in ETF else "Outro",moeda=moeda,lista=False,indice=False,indices=[],externa=True,
+           votos=None,anterior=None,fin=resumo_financeiro(i,setor),avaliacao="Sem dados",
+           data=str(d.index[-1].date()),preco=round(float(d.Close.iloc[-1]),4),
+           decisao="Sem dados",formacao=f"Histórico curto ({len(d)}/{MIN_SESSOES})",linhas=[],stop=None)
+    a.update(medidas(d))
+    a.update(volume_sessao(d,t))
+    for k,c in (("media","recommendationMean"),("n","numberOfAnalystOpinions"),("alvoA","targetMeanPrice")):
+        a[k]=positivo(i.get(c))
+    try:
+        votos=empresa.get_recommendations()
+        a.update(votos=contar_opinioes(votos),anterior=contar_opinioes(votos,"-1m"))
+    except Exception: pass
+    valor,divisa,fonte=obter_capital(i,empresa,moeda)
+    a.update(capUSD=valor if divisa=="USD" else None,fonteCap=fonte if divisa=="USD" else "Conversão em USD indisponível")
+    a["capGrupo"]=dimensao(a["capUSD"])
+    if len(d)>=MIN_SESSOES:
+        a.update(analisar(d))
+        a["decisao"]=a["tecnica"]
+        if a["decisao"]=="Compra forte" and not ((a["media"] or 9)<=2 and (a["n"] or 0)>=10):
+            a["decisao"]="Compra"
+        if a["alvo"] and a["preco"]>0:
+            a["potencial"]=round(100*(a["alvo"]/a["preco"]-1),2)
+            if a.get("atrPct"): a["ajustado"]=round(a["potencial"]/a["atrPct"],2)
+    elif len(d)>=41:
+        parcial=analisar(d)
+        a.update(graf=parcial["graf"],ind=parcial["ind"])
+    if len(d)<41:
+        a["graf"]=[d.index.strftime("%Y-%m-%d").tolist(),d.Close.tolist(),[None]*len(d),d.Volume.tolist()]
+    if a["alvoA"] and a["preco"]>0:
+        u=100*(a["alvoA"]/a["preco"]-1)
+        a.update(upsideAnalistas=round(u,2),avaliacao="Subvalorizada" if u>=15 else "Sobrevalorizada" if u<=-15 else "Valor justo")
+    a["historicoExt"]=a.pop("graf")
+    return a
+
+def pesquisa_local():
+    import re
+    from http.server import BaseHTTPRequestHandler,HTTPServer
+    from urllib.parse import urlsplit,parse_qs
+    import yfinance as yf
+    porta=8765
+    host=f"127.0.0.1:{porta}"
+    origem="https://luismig29.github.io"
+    class Pesquisa(BaseHTTPRequestHandler):
+        def permitida(self):
+            return self.headers.get("Host")==host and self.headers.get("Origin") in (origem,"http://"+host)
+        def responder(self,obj):
+            corpo=json.dumps(obj,allow_nan=False,default=float).encode()
+            self.send_response(200)
+            self.send_header("Access-Control-Allow-Origin",self.headers["Origin"])
+            self.send_header("Access-Control-Allow-Private-Network","true")
+            self.send_header("Access-Control-Allow-Headers","X-Pesquisa")
+            self.send_header("Access-Control-Allow-Methods","GET, OPTIONS")
+            self.send_header("Content-Type","application/json")
+            self.send_header("Cache-Control","no-store")
+            self.send_header("Content-Length",str(len(corpo)))
+            self.end_headers()
+            self.wfile.write(corpo)
+        def do_OPTIONS(self):
+            if self.permitida(): self.responder({})
+            else: self.send_error(403)
+        def do_GET(self):
+            if not self.permitida() or self.headers.get("X-Pesquisa")!="1":
+                self.send_error(403);return
+            url=urlsplit(self.path)
+            q=parse_qs(url.query).get("q",[""])[0].strip()
+            try:
+                if url.path=="/procurar" and 1<=len(q)<=100:
+                    opcoes=yf.Search(q,max_results=12,news_count=0,lists_count=0,timeout=10).quotes
+                    resp=[dict(t=r["symbol"],nome=r.get("longname") or r.get("shortname") or r["symbol"],bolsa=r.get("exchDisp") or r.get("exchange") or "")
+                          for r in opcoes if r.get("quoteType")=="EQUITY" and re.fullmatch(r"[A-Z0-9][A-Z0-9.-]{0,24}",r.get("symbol",""))]
+                elif url.path=="/acao" and re.fullmatch(r"[A-Z0-9][A-Z0-9.-]{0,24}",q):
+                    resp=consultar_acao(q)
+                else: resp={"erro":"Indica um nome ou símbolo válido."}
+                self.responder(resp)
+            except Exception as exc:
+                print("Consulta indisponível:",type(exc).__name__)
+                self.responder({"erro":"Não foi possível consultar esta ação. Confirma o símbolo ou tenta novamente mais tarde."})
+    with HTTPServer(("127.0.0.1",porta),Pesquisa) as srv:
+        print("Pesquisa ativa para "+origem+"/dashboard-sp500/ · Ctrl+C para terminar.",flush=True)
+        srv.serve_forever()
+
 
 def main():
     partes = []
@@ -1748,4 +1944,8 @@ def main():
     if not DEMO and not os.getenv("CI"): webbrowser.open(out.resolve().as_uri())
 
 if __name__ == "__main__":
-    main()
+    if "--pesquisa" in sys.argv:
+        if DEMO: sys.exit("Usa --pesquisa sem --demo.")
+        pesquisa_local()
+    else:
+        main()
