@@ -39,6 +39,23 @@ LISTA = {
 }
 
 AMPLIAR = "--sp1500" in sys.argv or os.getenv("SP1500")=="1"
+# Permite combinar índices via CLI: --indices sp500,ftse100,msci (ou SP1500 / env INDICES)
+INDICES_DISPONIVEIS = ("sp500", "sp400", "sp600", "ftse100", "msci")
+def _ler_indices():
+    if "--indices" in sys.argv:
+        pos = sys.argv.index("--indices")
+        if pos + 1 < len(sys.argv):
+            pedidos = [x.strip().lower() for x in sys.argv[pos + 1].split(",") if x.strip()]
+            validos = [x for x in pedidos if x in INDICES_DISPONIVEIS]
+            if validos:
+                return validos
+    env_ind = os.getenv("INDICES", "").strip()
+    if env_ind:
+        validos = [x.strip().lower() for x in env_ind.split(",") if x.strip().lower() in INDICES_DISPONIVEIS]
+        if validos:
+            return validos
+    return ["sp500", "sp400", "sp600"] if AMPLIAR else ["sp500"]
+INDICES_ATIVOS = _ler_indices()
 
 def componentes(n):
     colunas=["Symbol","Security","GICS Sector"]
@@ -53,6 +70,47 @@ def componentes(n):
     if len(t)<n*.9 or not t["GICS Sector"].isin(ETF).all():
         raise ValueError(f"Composição incompleta do S&P {n}")
     return t
+
+def componentes_ftse100():
+    colunas=["Symbol","Security","GICS Sector"]
+    if DEMO:
+        return pd.DataFrame([(f"FT{i:03d}.L",f"FTSE fictícia {i}",list(ETF)[i%11]) for i in range(40)],columns=colunas)
+    try:
+        req=urllib.request.Request("https://en.wikipedia.org/wiki/FTSE_100_Index",headers={"User-Agent":"Mozilla/5.0"})
+        with urllib.request.urlopen(req,timeout=30) as resp:
+            tabelas=pd.read_html(io.StringIO(resp.read().decode()))
+        t=next(x for x in tabelas if "Ticker" in x.columns and "Company" in x.columns).copy()
+        t["Symbol"]=t["Ticker"].astype(str).str.strip().str.replace(".","",regex=False)+".L"
+        t["Security"]=t["Company"].astype(str).str.strip()
+        setor_col = "FTSE Industry Classification Benchmark sector[14]" if "FTSE Industry Classification Benchmark sector[14]" in t.columns else next((c for c in t.columns if "sector" in c.lower()), None)
+        mapa = {"Banks":"Financials","Financial Services":"Financials","Insurance":"Financials","Oil & Gas":"Energy","Energy":"Energy","Basic Resources":"Materials","Chemicals":"Materials","Mining":"Materials","Industrials":"Industrials","Construction":"Industrials","Aerospace":"Industrials","Consumer Discretionary":"Consumer Discretionary","Retail":"Consumer Discretionary","Travel":"Consumer Discretionary","Consumer Staples":"Consumer Staples","Food":"Consumer Staples","Personal":"Consumer Staples","Health Care":"Health Care","Pharmaceuticals":"Health Care","Technology":"Information Technology","Software":"Information Technology","Telecommunications":"Communication Services","Media":"Communication Services","Utilities":"Utilities","Real Estate":"Real Estate"}
+        def map_setor(val):
+            s = str(val)
+            for k,v in mapa.items():
+                if k.lower() in s.lower(): return v
+            return "Industrials"
+        t["GICS Sector"]=t[setor_col].map(map_setor) if setor_col else "Industrials"
+        return t[colunas]
+    except Exception as exc:
+        print("Aviso: não foi possível carregar FTSE 100:", exc, flush=True)
+        return pd.DataFrame(columns=colunas)
+
+def componentes_msci():
+    # Proxy representativo de empresas globais MSCI World (ex-EUA / globais de elevada liquidez)
+    colunas=["Symbol","Security","GICS Sector"]
+    amostra=[
+        ("NOVO-B.CO","Novo Nordisk","Health Care"),("ASML.AS","ASML Holding NV","Information Technology"),
+        ("LVMH.PA","LVMH Moet Hennessy","Consumer Discretionary"),("SAP.DE","SAP SE","Information Technology"),
+        ("NESN.SW","Nestle SA","Consumer Staples"),("SHEL.L","Shell plc","Energy"),
+        ("AZN.L","AstraZeneca plc","Health Care"),("TM","Toyota Motor Corp","Consumer Discretionary"),
+        ("SONY","Sony Group Corp","Information Technology"),("MC.PA","LVMH (Paris)","Consumer Discretionary"),
+        ("OR.PA","L'Oreal SA","Consumer Staples"),("SIE.DE","Siemens AG","Industrials"),
+        ("TTE.PA","TotalEnergies SE","Energy"),("HSBA.L","HSBC Holdings plc","Financials"),
+        ("NVS","Novartis AG","Health Care"),("ROG.SW","Roche Holding AG","Health Care"),
+    ]
+    if DEMO:
+        return pd.DataFrame([(f"MS{i:03d}",f"MSCI fictícia {i}",list(ETF)[i%11]) for i in range(25)],columns=colunas)
+    return pd.DataFrame(amostra, columns=colunas)
 
 def empresas():
     return componentes(500)
@@ -430,16 +488,16 @@ HTML = """<!doctype html><html lang=pt><meta charset=utf-8><meta name=viewport c
 <style>body{font:14px system-ui;margin:0;padding:16px;background:#f4f7f8;color:#112c43}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 .c{background:#fff;border-radius:8px;padding:12px;cursor:pointer;border:2px solid transparent}.c:hover{border-color:#00746c}table{width:100%;border-collapse:collapse;background:#fff}
 td,th{padding:6px;border-bottom:1px solid #dde5e8;text-align:left}tbody tr{cursor:pointer}.w{overflow-x:auto}.p{color:#00746c}.n{color:#b44130}input{padding:8px;margin:10px 0}button,.c{cursor:pointer;font:inherit}button{background:#124257;color:white;border:0;padding:10px;border-radius:6px;margin:4px}
-th{background:#13354a;color:white}td,th{padding:10px 7px}tr.venda,tr.venda *{background:#fff0ef;color:#af1823}
+table{font-size:11.5px;table-layout:auto}th{background:#13354a;color:white;font-size:10.5px;line-height:1.15;white-space:normal}td,th{padding:4px 3px;vertical-align:middle}small{font-size:10px;line-height:1.15}tr.venda,tr.venda *{background:#fff0ef;color:#af1823}
 tbody tr:hover{outline:2px solid #317e80;outline-offset:-2px}.fav{color:#995700}small{display:block;font-size:12px}td:nth-child(2){min-width:145px}
-summary{cursor:pointer;color:#075663}#det{scroll-margin:14px}#q{width:210px}h1{margin:0}#tab{max-height:74vh}thead{position:sticky;top:0}
+summary{cursor:pointer;color:#075663}#det{scroll-margin:14px}#q{width:210px}h1{margin:0}#tab{max-height:none;overflow:visible}thead{position:sticky;top:0;z-index:2}
 
 #watch{background:#113c58;color:white;text-align:left;margin:0}#watch:hover{background:#125e68}
 #tab input{height:19px;width:19px;cursor:pointer;accent-color:#00746c}
-#tab .saude{margin:0;background:#edf3f6;color:#173953;font-weight:650;padding:8px;text-align:left;min-width:147px}
+#tab .saude{margin:0;background:#edf3f6;color:#173953;font-weight:650;padding:4px 5px;text-align:left;min-width:0;font-size:10.5px;line-height:1.15}
 #tab .saude.bom{background:#e0f6eb;color:#006550}#tab .saude.risco,#tab .venda .saude{background:#ffeded;color:#a82c28}
 #tab .venda .saude *{color:inherit;background:inherit}#tab .saude small{font-weight:400}
-#tab .saude:hover{text-decoration:underline}#tab td:nth-child(2){min-width:0}#tab td:nth-child(3){min-width:135px}
+#tab .saude:hover{text-decoration:underline}#tab td:nth-child(2){min-width:0}#tab td:nth-child(3){min-width:85px}
 #det:not(:empty),dialog{background:white;padding:20px;border-radius:14px;margin:20px auto;max-width:1080px;color:#16354c}
 dialog{margin:auto;border:0;width:min(86vw,720px);max-height:84vh;line-height:1.55}dialog::backdrop{background:#071e35aa}
 dialog form{position:sticky;top:0;float:right}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
@@ -450,7 +508,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 #legendaVotos{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:0 0 10px;font-size:13px}
 #legendaVotos span{display:inline-flex;gap:6px;align-items:center}
 #legendaVotos i{width:11px;height:11px;border-radius:3px;box-shadow:inset 0 0 0 1px #0001}
-.apoio{display:block;font-size:16px;margin-bottom:3px}.analiseVotos{display:flex;align-items:center;gap:7px;width:161px;text-align:left;font-size:12px;font-variant-numeric:tabular-nums}
+.apoio{display:block;font-size:11.5px;margin-bottom:1px}.analiseVotos{display:flex;align-items:center;gap:4px;width:auto;max-width:118px;text-align:left;font-size:10px;font-variant-numeric:tabular-nums}.analiseVotos svg{width:46px;height:44px}
 .analiseVotos svg{display:block;flex:none}
 .analiseVotos svg text{font:10px system-ui,sans-serif;font-weight:inherit}
 .analiseVotos svg text[font-weight="700"]{font-weight:700}
@@ -488,8 +546,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <h1>S&amp;P 500 e lista de acompanhamento</h1><p id=info></p><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><h2 style="margin:8px 0">Setores</h2><div class=g id=sec></div>
 <button id=watch></button><small id=memoria>Marca a caixa de uma ação para a guardar na Watch List neste navegador. A estrela identifica a lista fixa. Clica na ação para abrir o gráfico. Clica nas barras dos analistas ou no gráfico de preço para consultar a empresa, as notícias e os riscos.</small>
 <dialog id=ficha><form method=dialog><button>Fechar ×</button></form><div id=corpo></div></dialog>
-<p><button id="lista">★ Lista fixa</button><button id="sel">Seleção + lista</button><button id="todos">Todas as ações</button>
-<input id=q placeholder="Procurar símbolo ou empresa"></p>
+<p><input id=q placeholder="Procurar símbolo ou empresa"></p>
 <details><summary>Como interpretar a ordem e o potencial de lucro</summary>
 <p>A ordenação começa pela decisão (Compra forte, Compra, Manter e Venda) e pelo prazo (Ambos, Curto prazo e Médio prazo). Dentro de cada grupo, surge primeiro a maior percentagem conjunta de Compra e Compra forte do mês atual. Em caso de empate, prevalece o maior potencial de lucro e, por fim, a ordem alfabética do símbolo. Os valores indisponíveis ficam no fim do grupo em que o critério é aplicado. A posição compara todas as ações analisadas no mesmo setor.</p>
 <p>A percentagem soma os votos de Compra e Compra forte e divide pelo total das cinco categorias. A ordenação usa a fração antes do arredondamento. A opinião mais votada continua visível junto às barras.</p>
@@ -501,12 +558,12 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <p>As barras comparam o mês anterior com o atual. O total aparece no topo de cada barra. Passa o cursor sobre as barras para consultar as contagens por categoria. Um travessão indica dados indisponíveis. A coluna dos analistas indica a opinião mais votada no período atual. Em caso de empate, mostra cada opinião empatada. A classificação automática continua a usar a média de consenso.</p>
 <p>Potencial bruto = (alvo técnico ÷ preço − 1) × 100. O alvo vem da formação ou do máximo das últimas 252 sessões disponíveis. Um máximo anterior pode estar acima do preço mesmo em Venda. Valores negativos indicam queda. O travessão indica dados insuficientes ou ausência de alvo. Sem prazo, custos, impostos ou efeito cambial. Não há garantia de lucro.</p>
 <p>Cada setor mostra até 10 ações, primeiro as de Compra forte e depois as de Compra, pela ordem indicada. Os filtros de coluna combinam-se entre si e com os restantes filtros. A ordenação escolhida muda só a apresentação das linhas. Os valores em falta ficam no fim. O navegador guarda a ordem e os filtros de coluna. As caixas contam os sinais que passam nos filtros. As ações ★ da lista fixa aparecem sempre, mesmo fora das dez primeiras. A seta mede lugares ganhos ou perdidos entre todas as ações analisadas do setor, incluindo entradas e saídas. A sessão de referência segue o calendário do SPY. Os totais incluem ações fora do índice. YTD mede a variação desde o último fecho do ano anterior até à última sessão comum. Cada caixa compara os fechos ajustados do ETF setorial e do SPY, que acompanha o S&amp;P 500. A diferença é expressa em pontos percentuais (p.p.). A comparação de cada ação usa a rentabilidade na sua moeda local. Seleciona uma linha para ver os indicadores.</p></details><h2 id=tit></h2><div class="guia"><span id=referencia></span>　<b class="subiu">↑ Subiu</b>　<b class="desceu">↓ Desceu</b>　= Manteve　— Sem comparação</div><div class="filtros"><div id=caps></div><label><input type="checkbox" id="minGR1" autocomplete="off"> Ganho/risco &gt; 1</label><label><input type="checkbox" id="minGR15" autocomplete="off"> Ganho/risco ≥ 1,5</label><label><input type="checkbox" id="minGR" autocomplete="off"> Ganho/risco ≥ 2</label>
-<select id=universo hidden aria-label="Índice além da lista fixa"><option value="todos">Todos os índices</option><option value="500">S&amp;P 500</option><option value="400">S&amp;P 400</option><option value="600">S&amp;P 600</option></select>
+<select id=universo aria-label="Índice ou combinação de índices"><option value="todos">Todos os índices</option><option value="500">S&amp;P 500</option><option value="400">S&amp;P 400</option><option value="600">S&amp;P 600</option><option value="ftse100">FTSE 100</option><option value="msci">MSCI World (proxy)</option><option value="500+ftse100">S&amp;P 500 + FTSE 100</option><option value="500+msci">S&amp;P 500 + MSCI</option><option value="ftse100+msci">FTSE 100 + MSCI</option></select>
 <button id=limpar>Limpar filtros</button><small id=cobertura></small></div>
 <div class="controlo"><button id="exportar" disabled>Exportar CSV</button><div id=prioridades></div><button id=resetOrdem>Ordem inicial</button><details><summary>Filtrar colunas</summary>
 <select id=campoFiltro aria-label="Escolher coluna"></select> <span id=valoresFiltro></span> <button id=aplicarFiltro>Aplicar filtro</button><small id=erroFiltro class=n></small></details></div>
 <div id=ativos></div><small class=instrucoes>Clica nos títulos pela ordem de prioridade. Novo clique inverte a seta. Usa × para remover um critério. As posições e as setas diárias mantêm o ranking do setor.</small>
-<div id=legendaVotos></div><div class=w id=tab></div><div id=det></div>
+<div id=legendaVotos></div><div id=tab></div><div id=det></div>
 <script>const D=__RESUMO__;const $=i=>document.getElementById(i),e=x=>String(x??'—').replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),pc=x=>x==null?'—':`<span class=${x>=0?'p':'n'}>${x.toFixed(1)}%</span>`;
 function fmtYtd(x,unidade='%'){
  if(!Number.isFinite(x))return '—';
@@ -521,7 +578,7 @@ D.setores.forEach((s,i)=>{const c=$('sec').children[i];c.firstElementChild.textC
 $('watch').innerHTML='<b>☑ Watch List</b><br>A carregar ações…';
 $('sec').prepend($('watch'));
 $('watch').onclick=()=>{D.pedido='watch'};
-for(const id of ['lista','sel','todos'])$(id).onclick=()=>{D.pedido=id};
+
 $('tit').textContent='A carregar ações…';
 </script><script>Object.assign(D,__DADOS__);
 const ordem=['Compra forte','Compra','Manter','Venda','Sem dados'];
@@ -548,9 +605,9 @@ function apoioAnalistas(a){
 const num=x=>x==null?'—':x.toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2});
 const pct=x=>x==null?'—':`<b class="${x<0?'n':'p'}">${x>0?'+':''}${num(x)}%</b>`;
 const lista=D.acoes.filter(a=>a.lista);
-$('lista').textContent+=' ('+lista.length+')';
+
 let modo;
-for(const id of ['lista','sel','todos'])$(id).onclick=()=>mostrar(id);
+
 const anteriores=new Map();
 for(const s of D.setores){
  const grupo=D.rankingAnterior.filter(a=>a.setor===s.nome);
@@ -804,7 +861,7 @@ function passa(a){
  if(!cumpre(a))return false;
  return (categoria==='Todas'||(a.capGrupo||'Sem dados')===categoria)&&
  (!minimoGR||(Number.isFinite(a.rrReal)&&(minimoGR===1?a.rrReal>1:a.rrReal>=minimoGR)))&&
- (!$('universo').value||$('universo').value==='todos'||a.origemIndice===+$('universo').value||a.lista)
+ (!$('universo').value||$('universo').value==='todos'||$('universo').value.split('+').some(ix=>String(a.origemIndice).toLowerCase()===ix)||a.lista)
 }
 function capital(a,detalhada=false){
  const nome=a.capGrupo;
@@ -848,7 +905,7 @@ for(const [id,valor] of [['minGR1',1],['minGR',2],['minGR15',1.5]]){
 }
 $('universo').onchange=filtrar;
 $('limpar').onclick=()=>{condicoes=[];minimoGR=0;sincronizarGR();guardarVista();editorFiltro();categoria='Todas';$('universo').value='todos';$('q').value='';filtrar()};
-$('universo').hidden=!D.ampliado;
+$('universo').hidden=false;
 $('cobertura').textContent=D.ampliado?'S&P 500, 400 e 600 + lista fixa':'S&P 500 + lista fixa';
 function mostrar(id){modo=id;$('q').value='';render()}
 let linhasCSV=[];
@@ -1117,7 +1174,7 @@ function grafico(a,meses){
 if(document.addEventListener)document.addEventListener('keydown',ev=>{
  if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches('.analiseVotos,#precoGraf svg')){ev.preventDefault();ev.target.click?ev.target.click():ev.target.onclick()}
 });
-$('q').oninput=()=>render();modo=D.pedido||(watch.size?'watch':'lista');if(condicoes.length||minimoGR)filtrar();else render();</script>"""
+$('q').oninput=()=>render();modo=D.pedido||'todos';if(condicoes.length||minimoGR)filtrar();else render();</script>"""
 
 def comparar_ytd(setor, spy):
     """Fechos ajustados desde a última sessão do ano anterior até à última sessão comum."""
@@ -1190,13 +1247,25 @@ def comparar_sessoes(out, px, acoes):
         return hoje,anterior,[]
 
 def main():
-    emp = empresas().drop_duplicates("Symbol")
-    origens=dict.fromkeys(emp.Symbol,500)
-    if AMPLIAR:
-        for n in (400,600):
-            tabela=componentes(n)
-            for ticker in tabela.Symbol: origens.setdefault(ticker,n)
-            emp=pd.concat([emp,tabela],ignore_index=True).drop_duplicates("Symbol")
+    partes = []
+    origens = {}
+    for ind in INDICES_ATIVOS:
+        if ind == "sp500":
+            tabela = componentes(500); tag = 500
+        elif ind == "sp400":
+            tabela = componentes(400); tag = 400
+        elif ind == "sp600":
+            tabela = componentes(600); tag = 600
+        elif ind == "ftse100":
+            tabela = componentes_ftse100(); tag = "ftse100"
+        elif ind == "msci":
+            tabela = componentes_msci(); tag = "msci"
+        else:
+            continue
+        if tabela is not None and not tabela.empty:
+            for ticker in tabela.Symbol: origens.setdefault(ticker, tag)
+            partes.append(tabela)
+    emp = pd.concat(partes, ignore_index=True).drop_duplicates("Symbol") if partes else empresas().drop_duplicates("Symbol")
     indice = set(emp.Symbol)
     extra = [(t, *v) for t,v in LISTA.items() if t not in indice]
     emp = pd.concat([emp, pd.DataFrame(extra,columns=emp.columns)],ignore_index=True)
