@@ -251,7 +251,7 @@ def analisar(df):
     c, h, l, v = df.Close, df.High, df.Low, df.Volume
     p = c.iloc[-1]; m50 = c.rolling(50).mean().iloc[-1]; m200 = c.rolling(200).mean().iloc[-1]
     e20 = c.ewm(span=20, adjust=False).mean().iloc[-1]
-    osc = (c.rolling(3).mean()-c.rolling(13).mean()).iloc[-1]
+    s10, s30 = c.rolling(10).mean(), c.rolling(30).mean(); osc = (100*(s10-s30)/s30).iloc[-1]
     macd = c.ewm(alpha=.15, adjust=False).mean()-c.ewm(alpha=.075, adjust=False).mean()
     sinal = macd.ewm(alpha=.2, adjust=False).mean()
     mom = p-c.iloc[-11]; d = c.diff()
@@ -261,7 +261,7 @@ def analisar(df):
     obv = (np.sign(d).fillna(0)*v).cumsum()
     r, k = rsi.iloc[-1], K.iloc[-1]
     ind = [("Média exponencial 20", f"{e20:.2f}", 1 if p>e20 else -1),
-      ("Oscilador 3−13", f"{osc:.2f}", 1 if osc>0 else -1),
+      ("PPO 10−30 (%)", f"{osc:.2f}%", 1 if osc>0 else -1),
       ("MACD vs sinal", f"{macd.iloc[-1]:.2f} / {sinal.iloc[-1]:.2f}", 1 if macd.iloc[-1]>sinal.iloc[-1] else -1),
       ("Momento 10", f"{mom:.2f}", 1 if mom>0 else -1),
       ("RSI 14", f"{r:.0f}", -1 if r>70 or r<45 else (1 if r>50 else 0)),
@@ -488,7 +488,7 @@ HTML = """<!doctype html><html lang=pt><meta charset=utf-8><meta name=viewport c
 <style>body{font:14px system-ui;margin:0;padding:16px;background:#f4f7f8;color:#112c43}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 .c{background:#fff;border-radius:8px;padding:12px;cursor:pointer;border:2px solid transparent}.c:hover{border-color:#00746c}table{width:100%;border-collapse:collapse;background:#fff}
 td,th{padding:6px;border-bottom:1px solid #dde5e8;text-align:left}tbody tr{cursor:pointer}.w{overflow-x:auto}.p{color:#00746c}.n{color:#b44130}input{padding:8px;margin:10px 0}button,.c{cursor:pointer;font:inherit}button{background:#124257;color:white;border:0;padding:10px;border-radius:6px;margin:4px}
-table{font-size:11.5px;table-layout:auto}th{background:#13354a;color:white;font-size:10.5px;line-height:1.15;white-space:normal}td,th{padding:4px 3px;vertical-align:middle}small{font-size:10px;line-height:1.15}tr.venda,tr.venda *{background:#fff0ef;color:#af1823}
+table{font-size:11.5px;table-layout:auto}th{background:#13354a;color:white;font-size:10.5px;line-height:1.15;white-space:normal}tr.grupos th{background:#0b2333;font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:#9fefda;border-bottom:1px solid #2b5570;text-align:center;padding:3px 2px}td,th{padding:4px 3px;vertical-align:middle}small{font-size:10px;line-height:1.15}tr.venda,tr.venda *{background:#fff0ef;color:#af1823}
 tbody tr:hover{outline:2px solid #317e80;outline-offset:-2px}.fav{color:#995700}small{display:block;font-size:12px}td:nth-child(2){min-width:145px}
 summary{cursor:pointer;color:#075663}#det{scroll-margin:14px}#q{width:210px}h1{margin:0}#tab{max-height:none;overflow:visible}thead{position:sticky;top:0;z-index:2}
 
@@ -548,10 +548,10 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <dialog id=ficha><form method=dialog><button>Fechar ×</button></form><div id=corpo></div></dialog>
 <p><input id=q placeholder="Procurar símbolo ou empresa"></p>
 <details><summary>Como interpretar a ordem e o potencial de lucro</summary>
-<p>A ordenação começa pela decisão (Compra forte, Compra, Manter e Venda) e pelo prazo (Ambos, Curto prazo e Médio prazo). Dentro de cada grupo, surge primeiro a maior percentagem conjunta de Compra e Compra forte do mês atual. Em caso de empate, prevalece o maior potencial de lucro e, por fim, a ordem alfabética do símbolo. Os valores indisponíveis ficam no fim do grupo em que o critério é aplicado. A posição compara todas as ações analisadas no mesmo setor.</p>
+<p>A ordenação começa pela decisão (Compra forte, Compra, Manter e Venda), seguida pela qualidade ajustada ao risco: maior Ganho/Risco (G/R), maior Potencial em ATR, confluência de prazo (Ambos, Curto prazo e Médio prazo), apoio dos analistas (%) e, por fim, ordem alfabética do símbolo. Os valores indisponíveis ficam no fim do grupo em que o critério é aplicado. A posição compara todas as ações analisadas no mesmo setor.</p>
 <p>A percentagem soma os votos de Compra e Compra forte e divide pelo total das cinco categorias. A ordenação usa a fração antes do arredondamento. A opinião mais votada continua visível junto às barras.</p>
 <p>Sete indicadores, tendência (±2) e formação gráfica (±2). Compra a partir de 3 pontos. Compra forte a partir de 7 com média dos analistas até 2 e pelo menos 10 opiniões. Manter entre −2 e 2. Venda abaixo de −2.</p>
-<p><b>Curto prazo (1 a 4 semanas)</b> exige pelo menos três sinais positivos entre EMA 20, oscilador 3−13, MACD e momento de 10 sessões, ou dois com OBV a subir. <b>Médio prazo (mais de 1 até 6 meses)</b> requer preço acima da SMA 50 e SMA 50 acima da SMA 200, ou uma formação de alta. <b>Ambos</b> significa que as duas regras se verificam. Estes horizontes são indicativos e não correspondem a prazos garantidos para atingir o alvo.</p>
+<p><b>Curto prazo (1 a 4 semanas)</b> exige pelo menos três sinais positivos entre EMA 20, PPO 10−30 (%), MACD e momento de 10 sessões, ou dois com OBV a subir. <b>Médio prazo (mais de 1 até 6 meses)</b> requer preço acima da SMA 50 e SMA 50 acima da SMA 200, ou uma formação de alta. <b>Ambos</b> significa que as duas regras se verificam. Estes horizontes são indicativos e não correspondem a prazos garantidos para atingir o alvo.</p>
 <p>Capitalização em USD, em milhares de milhões. Small Cap abaixo de 2, Mid Cap de 2 a menos de 10, Large Cap de 10 a menos de 200 e Mega Cap a partir de 200. As cotações em euros usam o câmbio EUR/USD disponível. A categoria é independente da pertença ao índice. A posição por dimensão compara empresas do mesmo setor e categoria. As setas continuam a medir o setor completo.</p>
 <p>ATR 14 (%) mede a amplitude diária pelo método de Wilder, em percentagem do preço. O potencial em ATR divide o potencial percentual pelo ATR percentual e indica a distância ao alvo em unidades de volatilidade. Um valor alto pode significar um alvo mais distante. O ganho/risco compara a distância ao alvo com a distância ao stop. Cada limite (&gt; 1, ≥ 1,5 ou ≥ 2) exige um alvo acima do preço e um stop inferior. O volume é a média diária de ações em 20 sessões. O montante negociado é uma aproximação pelo fecho ajustado vezes o volume.</p>
 <p>Os filtros aplicam-se também à lista fixa e à Watch List, sem apagar as escolhas. O filtro de índice inclui a lista fixa. Limpa os filtros para voltar ao universo completo.</p>
@@ -829,7 +829,7 @@ function cumpre(a){
  })
 }
 function pintarCriterios(){
- $('prioridades').innerHTML=criterios.length?criterios.map(({k,d},i)=>`<button data-retirar="${i}" title="Retirar este critério">${i+1}. ${config.get(k)[1]} ${d===1?'↑':'↓'} ×</button>`).join(''):'Ordem inicial · Decisão e prazo → Analistas → Potencial';
+ $('prioridades').innerHTML=criterios.length?criterios.map(({k,d},i)=>`<button data-retirar="${i}" title="Retirar este critério">${i+1}. ${config.get(k)[1]} ${d===1?'↑':'↓'} ×</button>`).join(''):'Ordem inicial · Decisão → G/R → Potencial em ATR → Prazo → Analistas';
  $('ativos').innerHTML=condicoes.map(({k,de,ate},i)=>`<button data-apagar="${i}">${config.get(k)[1]} · ${e(config.get(k)[2]==='num'?(de||'−∞')+' a '+(ate||'+∞'):de)} ×</button>`).join('');
  for(const b of $('prioridades').querySelectorAll('button'))b.onclick=()=>{criterios.splice(+b.dataset.retirar,1);guardarVista();render()};
  for(const b of $('ativos').querySelectorAll('button'))b.onclick=()=>{condicoes.splice(+b.dataset.apagar,1);guardarVista();filtrar()};
@@ -927,7 +927,7 @@ function csvTabela(linhas){
   const ant=anteriores.get(a.t);
   const dif=ant&&ant.setor===a.setor&&a.data===D.sessao&&a.pos?ant.pos-a.pos:null;
   const lider=a.votos?nomesVotos.filter((n,i)=>a.votos[i]===Math.max(...a.votos)).join(' / '):'';
-  return linha([sim(watch.has(a.t)),a.pos,dif,a.t,a.nome,sim(a.lista),a.origemIndice?'S&P '+a.origemIndice:'',a.decisao,a.prazo,percentual(a.apoio),lider,
+  return linha([sim(watch.has(a.t)),a.pos,dif,a.t,a.nome,sim(a.lista),a.origemIndice?(typeof a.origemIndice==='number'?'S&P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':String(a.origemIndice)):'',a.decisao,a.prazo,percentual(a.apoio),lider,
     ...(a.anterior||Array(5).fill(null)),...(a.votos||Array(5).fill(null)),
     a.potencial,a.avaliacao,a.upsideAnalistas,a.capGrupo,a.rr,a.atrPct,a.ajustado,a.vol20,a.valor20,setoresPT[a.setor],a.fin.estado,percentual(a.fin.vendas),a.fin.riscos.length,a.pontos,a.preco,a.moeda,a.alvo,a.origem,a.formacao,a.tendencia,a.ytd,a.supera==null?null:sim(a.supera)])
  });
@@ -954,7 +954,7 @@ function render(){
  $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compra forte, compra e lista fixa',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length;
  if($('det').dataset)$('det').dataset.ativo='';
  $('det').innerHTML='';
- $('tab').innerHTML=l.length?'<table><thead><tr><th>☑</th>'+cabecalhos()+'</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(a.nome)}${a.indice?' · S&amp;P '+a.origemIndice:' · fora do índice'}</small><td>${setoresPT[a.setor]}<td>${capital(a)}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${e(a.pontos)}<td>${e(a.tendencia)}<td>${e(a.formacao)}<td>${num(a.preco)} ${a.moeda}<td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td>${pct(a.potencial)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${num(a.rr)}<td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${liquidez(a)}<td class="campoFin">${etiqueta(a)}<td>${barras(a)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
+ $('tab').innerHTML=l.length?'<table><thead><tr class="grupos"><th></th><th colspan="4">Identificação &amp; Ranking</th><th colspan="4">Sinal &amp; Horizonte</th><th colspan="5">Preço, Alvo &amp; Avaliação</th><th colspan="3">Risco &amp; Liquidez</th><th colspan="2">Fundamentos</th><th colspan="2">Performance</th></tr><tr><th>☑</th>'+cabecalhos()+'</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):' · fora do índice'}</small><td>${setoresPT[a.setor]}<td>${capital(a)}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${e(a.pontos)}<td>${e(a.tendencia)}<td>${e(a.formacao)}<td>${num(a.preco)} ${a.moeda}<td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td>${pct(a.potencial)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${num(a.rr)}<td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${liquidez(a)}<td class="campoFin">${etiqueta(a)}<td>${barras(a)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
  if(modo==='watch'&&!q){
   for(const t of watch)if(!D.acoes.some(a=>a.t===t)){
    const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>marcar(t,false);$('tab').appendChild(b)
@@ -1006,7 +1006,7 @@ function leituraTecnica(a){
  (a.formacao.startsWith('Triângulo')&&forma?' A projeção depende da confirmação da rutura.':'');
  const frase=[
   sinais[0]>0?'O fecho supera a média exponencial de 20 sessões ('+num(a.emaAtual)+').':'O fecho não supera a média exponencial de 20 sessões ('+num(a.emaAtual)+').',
-  sinais[1]>0?'A média de 3 sessões supera a de 13.':'A média de 3 sessões não supera a de 13.',
+  sinais[1]>0?'O PPO (SMA 10 vs. SMA 30) está positivo, confirmando momentum de curto/médio prazo.':'O PPO (SMA 10 vs. SMA 30) está negativo ou nulo.',
   sinais[2]>0?'O MACD está acima da linha de sinal, o que favorece a compra.':'O MACD não supera a linha de sinal, o que pesa contra a compra.',
   sinais[3]>0?'O preço subiu nas últimas 10 sessões.':'O preço não subiu nas últimas 10 sessões.',
   a.rsiAtual==null?'O RSI está indisponível.':a.rsiAtual>70?'O RSI de '+num(a.rsiAtual)+' ultrapassa 70. O modelo penaliza a possível sobrecompra.':a.rsiAtual<45?'O RSI de '+num(a.rsiAtual)+' está abaixo de 45 e indica fraqueza nesta regra.':'O RSI de '+num(a.rsiAtual)+(sinais[4]>0?' contribui para o sinal de compra.':' é neutro segundo esta regra.'),
@@ -1080,7 +1080,7 @@ function historico(a){
  });
  let obv=0;
  a.graf=[D.calendarios[cal],c,ema(c,2/21),media(c,50),media(c,200),macd,ema(macd,.2),rsi,k,media(k,3),
- vol.map(x=>x/1e6),vol.map((x,i)=>(obv+=Math.sign(dif[i])*x)/1e6),sub(media(c,3),media(c,13)),c.map((x,i)=>i<10?null:x-c[i-10])];
+ vol.map(x=>x/1e6),vol.map((x,i)=>(obv+=Math.sign(dif[i])*x)/1e6),sub(media(c,10),media(c,30)).map((v,i)=>v==null||!media(c,30)[i]?null:100*v/media(c,30)[i]),c.map((x,i)=>i<10?null:x-c[i-10])];
 }
 function detalhe(t){
  const a=D.acoes.find(x=>x.t===t);
@@ -1095,7 +1095,7 @@ function detalhe(t){
  <p id="prazos">${[3,6,12,24].map(m=>'<button data-m="'+m+'">'+m+' meses</button>').join('')}
  <label><input type=checkbox id=medias checked> Médias</label> <label><input type=checkbox id=linhas checked> Formação e níveis</label></p>
  <div id=leitura></div><div id=precoGraf></div>
- <label>Indicador <select id=indicador>${['MACD e sinal','RSI 14','Estocástico K e D','Volume (milhões)','OBV (milhões)','Oscilador 3−13','Momento 10'].map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')}</select></label>
+ <label>Indicador <select id=indicador>${['MACD e sinal','RSI 14','Estocástico K e D','Volume (milhões)','OBV (milhões)','PPO 10−30 (%)','Momento 10'].map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')}</select></label>
  <div id=indicGraf></div><p>Passa o cursor para consultar uma sessão. Clica no preço ou nas barras dos analistas para ver a empresa e as notícias. A formação a roxo usa máximos e mínimos das últimas 120 sessões. O período escolhido altera apenas a janela de visualização.</p>
  ${justificacao(a)}<div class="nota"><b>${padrao(a)}</b> ${!a.serie?'':explica[a.formacao]||'Rutura de um intervalo de 40 sessões. Projeta-se a altura do retângulo na direção da rutura.'}
  ${a.alvo&&!alvoForm(a)?'<p>Referência alternativa · '+e(a.origem)+' · '+num(a.alvo)+' '+a.moeda+' ('+pct(a.potencial)+')</p>':''}
@@ -1120,7 +1120,7 @@ function grafico(a,meses){
  const g=a.graf, fim=g[0].length-1, inicio=new Date(a.data+'T00:00:00Z');
  inicio.setUTCMonth(inicio.getUTCMonth()-meses);
  const ini=Math.max(0,g[0].findIndex(d=>d>=inicio.toISOString().slice(0,10))), n=fim-ini;
- const nomes=['Data','Fecho ajustado','EMA 20','SMA 50','SMA 200','MACD','Sinal','RSI','%K','%D','Volume M','OBV M','Oscilador','Momento'];
+ const nomes=['Data','Fecho ajustado','EMA 20','SMA 50','SMA 200','MACD','Sinal','RSI','%K','%D','Volume M','OBV M','PPO (%)','Momento'];
  const preco=$('medias').checked?[1,2,3,4]:[1], ind=[[5,6],[7],[8,9],[10],[11],[12],[13]][+$('indicador').value];
  const cor=['#12496c','#cb5900','#087767','#8a42b5'];
  const X=k=>65+(k-ini)*742/Math.max(1,n);
@@ -1269,9 +1269,19 @@ def main():
     indice = set(emp.Symbol)
     extra = [(t, *v) for t,v in LISTA.items() if t not in indice]
     emp = pd.concat([emp, pd.DataFrame(extra,columns=emp.columns)],ignore_index=True)
-    ticks = list(emp.Symbol); px = cotacoes(ticks+list(ETF.values())+["SPY","EURUSD=X"])
-    cambio=px.get("EURUSD=X")
-    eurusd=1.1 if DEMO else float(cambio.Close.iloc[-1]) if cambio is not None and not cambio.empty else None
+    ticks = list(emp.Symbol); px = cotacoes(ticks+list(ETF.values())+["SPY","EURUSD=X","GBPUSD=X","CHFUSD=X","DKKUSD=X"])
+    def _fx(par, demo_val):
+        if DEMO: return demo_val
+        df_fx = px.get(par)
+        return float(df_fx.Close.iloc[-1]) if df_fx is not None and not df_fx.empty else None
+    fx_usd = {
+        "USD": 1.0,
+        "EUR": _fx("EURUSD=X", 1.10),
+        "GBP": _fx("GBPUSD=X", 1.27),
+        "GBp": (_fx("GBPUSD=X", 1.27) / 100.0) if _fx("GBPUSD=X", 1.27) else None,
+        "CHF": _fx("CHFUSD=X", 1.13),
+        "DKK": _fx("DKKUSD=X", 0.147),
+    }
     avisos = []
     def avisar(rotulo, itens):
         if itens:
@@ -1286,8 +1296,16 @@ def main():
     acoes, pendentes = [], []
     for _, x in emp.iterrows():
         d = px.get(x.Symbol)
-        a = dict(t=x.Symbol, nome=x.Security, setor=x["GICS Sector"], lista=x.Symbol in LISTA,
-                 indice=x.Symbol in indice, moeda="EUR" if x.Symbol=="ASML.AS" else "USD")
+        t_sym = x.Symbol
+        moeda_ini = (
+            "EUR" if t_sym.endswith((".AS", ".PA", ".DE", ".MI", ".MC")) else
+            "GBP" if t_sym.endswith(".L") else
+            "CHF" if t_sym.endswith(".SW") else
+            "DKK" if t_sym.endswith(".CO") else
+            "USD"
+        )
+        a = dict(t=t_sym, nome=x.Security, setor=x["GICS Sector"], lista=t_sym in LISTA,
+                 indice=t_sym in indice, moeda=moeda_ini)
         a.update(origemIndice=origens.get(x.Symbol),**medidas(d))
         if d is None or len(d) < MIN_SESSOES:
             motivo = "Sem cotação" if d is None else f"Histórico curto ({len(d)}/{MIN_SESSOES})"
@@ -1309,7 +1327,9 @@ def main():
     for a in acoes+pendentes:
         valor=a.pop("capLocal",None)
         moeda=a.pop("capMoeda",None)
-        taxa=1 if moeda=="USD" else eurusd if moeda=="EUR" else None
+        if moeda in fx_usd:
+            a["moeda"] = "GBP" if moeda == "GBp" else moeda
+        taxa=fx_usd.get(moeda)
         a["capUSD"]=round(valor*taxa) if valor and taxa and taxa>0 else None
         a["capGrupo"]=dimensao(a["capUSD"])
         a["ajustado"]=round(a["potencial"]/a["atrPct"],2) if a.get("potencial") is not None and a.get("atrPct") else None
