@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install yfinance pandas numpy lxml
-      - run: python dashboard_sp500.py
+      - run: python dashboard_sp500.py --sp1500
       - run: mkdir site && cp dashboard.html site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
