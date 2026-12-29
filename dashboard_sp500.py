@@ -307,8 +307,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <script>const D=__DADOS__;const $=i=>document.getElementById(i),e=x=>String(x??'—').replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),pc=x=>x==null?'—':`<span class=${x>=0?'p':'n'}>${x.toFixed(1)}%</span>`;
 $('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO · Todos os valores e sinais são fictícios.</b> ':'')+`Última sessão disponível: ${e(D.data)} · S&amp;P 500 no ano: ${pc(D.sp)}. Regras automáticas; não é aconselhamento financeiro.`;
 const estado=$('estado');
-estado.innerHTML='<b>'+D.analisadas+' de '+D.total+' ações analisadas</b> · Gerado em '+e(D.gerado)+'<br>'+
-D.avisos.map(x=>'<span class=n>'+e(x)+'</span>').join('<br>');
+estado.innerHTML='<b>'+D.analisadas+' de '+D.total+' ações analisadas</b> · Gerado em '+e(D.gerado);
 for(const s of D.setores){const d=document.createElement('div');d.className='c';d.innerHTML=`<b>${e(s.nome)}</b><br>Setor no ano: ${pc(s.ytd)}<br>Contra o S&amp;P: ${pc(s.rel)}<br>${s.batem==null?'Comparação indisponível':s.batem+' ações superam o setor'}<br>${s.fortes} compras fortes`;d.onclick=()=>mostrar(s.nome);$('sec').appendChild(d)}
 const setoresPT={'Information Technology':'Tecnologia','Energy':'Energia','Materials':'Materiais','Industrials':'Indústria','Consumer Discretionary':'Consumo discricionário','Consumer Staples':'Consumo básico','Health Care':'Saúde','Financials':'Finanças','Communication Services':'Comunicações','Utilities':'Serviços públicos','Real Estate':'Imobiliário'};
 const ordem=['Compra forte','Compra','Manter','Venda','Sem dados'];
@@ -579,7 +578,7 @@ def main():
         setores.append(dict(nome=nome, ytd=y, rel=None if y is None or sp is None else y-sp,
             batem=sum(a["supera"] is True for a in grupo) if y is not None else None, fortes=sum(a["decisao"]=="Compra forte" for a in grupo)))
     setores.sort(key=lambda s: -(s["ytd"] or -999))
-    dados = dict(demo=DEMO, data=ultima, avisos=avisos, total=len(ticks), analisadas=len(acoes),
+    dados = dict(demo=DEMO, data=ultima, total=len(ticks), analisadas=len(acoes),
                  gerado=dt.datetime.now(dt.timezone.utc).strftime("%d/%m/%Y %H:%M UTC"), sp=sp, setores=setores, acoes=acoes+pendentes)
     out = pathlib.Path(__file__).with_name("dashboard.html")
     out.write_text(HTML.replace("__DADOS__", json.dumps(dados, default=float, separators=(",",":"),allow_nan=False).replace("<","\\u003c")), encoding="utf-8")
