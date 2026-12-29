@@ -248,21 +248,79 @@ def componentes_ftse100():
         return pd.DataFrame(columns=colunas)
 
 def componentes_msci():
-    # Proxy representativo de empresas globais MSCI World (ex-EUA / globais de elevada liquidez)
+    # Obtém os componentes reais do ETF iShares MSCI World (URTH) via CSV da iShares/BlackRock.
+    # Em caso de indisponibilidade de rede, recorre a uma lista de contingência sem duplicados.
     colunas=["Symbol","Security","GICS Sector"]
-    amostra=[
-        ("NOVO-B.CO","Novo Nordisk","Health Care"),("ASML.AS","ASML Holding NV","Information Technology"),
-        ("LVMH.PA","LVMH Moet Hennessy","Consumer Discretionary"),("SAP.DE","SAP SE","Information Technology"),
-        ("NESN.SW","Nestle SA","Consumer Staples"),("SHEL.L","Shell plc","Energy"),
-        ("AZN.L","AstraZeneca plc","Health Care"),("TM","Toyota Motor Corp","Consumer Discretionary"),
-        ("SONY","Sony Group Corp","Information Technology"),("MC.PA","LVMH (Paris)","Consumer Discretionary"),
-        ("OR.PA","L'Oreal SA","Consumer Staples"),("SIE.DE","Siemens AG","Industrials"),
-        ("TTE.PA","TotalEnergies SE","Energy"),("HSBA.L","HSBC Holdings plc","Financials"),
-        ("NVS","Novartis AG","Health Care"),("ROG.SW","Roche Holding AG","Health Care"),
-    ]
     if DEMO:
         return pd.DataFrame([(f"MS{i:03d}",f"MSCI fictícia {i}",list(ETF)[i%11]) for i in range(25)],columns=colunas)
-    return pd.DataFrame(amostra, columns=colunas)
+    fallback=[
+        ("NOVO-B.CO","Novo Nordisk","Health Care"),("ASML.AS","ASML Holding NV","Information Technology"),
+        ("MC.PA","LVMH Moet Hennessy","Consumer Discretionary"),("SAP.DE","SAP SE","Information Technology"),
+        ("NESN.SW","Nestle SA","Consumer Staples"),("SHEL.L","Shell plc","Energy"),
+        ("AZN.L","AstraZeneca plc","Health Care"),("TM","Toyota Motor Corp","Consumer Discretionary"),
+        ("SONY","Sony Group Corp","Information Technology"),("OR.PA","L'Oreal SA","Consumer Staples"),
+        ("SIE.DE","Siemens AG","Industrials"),("TTE.PA","TotalEnergies SE","Energy"),
+        ("HSBA.L","HSBC Holdings plc","Financials"),("NVS","Novartis AG","Health Care"),
+        ("ROG.SW","Roche Holding AG","Health Care"),
+    ]
+    mapa_setor={
+        "Information Technology":"Information Technology","Technology":"Information Technology",
+        "Financials":"Financials","Financial Services":"Financials",
+        "Health Care":"Health Care","Healthcare":"Health Care",
+        "Consumer Discretionary":"Consumer Discretionary","Consumer Cyclical":"Consumer Discretionary",
+        "Consumer Staples":"Consumer Staples","Consumer Defensive":"Consumer Staples",
+        "Communication":"Communication Services","Communication Services":"Communication Services",
+        "Industrials":"Industrials","Energy":"Energy","Utilities":"Utilities",
+        "Materials":"Materials","Basic Materials":"Materials","Real Estate":"Real Estate",
+    }
+    mapa_sufixo={
+        "United Kingdom":".L","France":".PA","Germany":".DE","Netherlands":".AS",
+        "Switzerland":".SW","Denmark":".CO","Italy":".MI","Spain":".MC",
+        "Japan":".T","Canada":".TO","Australia":".AX","Hong Kong":".HK",
+        "Sweden":".ST","Norway":".OL","Finland":".HE","Belgium":".BR",
+    }
+    urls=[
+        "https://www.ishares.com/us/products/239696/ishares-msci-world-etf/1467271812596.ajax?fileType=csv&fileName=URTH_holdings&dataType=fund",
+        "https://www.blackrock.com/us/individual/products/239696/ishares-msci-world-etf/1467271812596.ajax?fileType=csv&fileName=URTH_holdings&dataType=fund",
+    ]
+    for url in urls:
+        try:
+            req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0"})
+            with urllib.request.urlopen(req,timeout=30) as resp:
+                texto=resp.read().decode("utf-8-sig",errors="ignore")
+            linhas=texto.splitlines()
+            cab_idx=next((i for i,l in enumerate(linhas) if l.startswith("Ticker,") and "Sector" in l),None)
+            if cab_idx is None:
+                continue
+            df=pd.read_csv(io.StringIO("\n".join(linhas[cab_idx:])))
+            if "Asset Class" in df.columns:
+                df=df[df["Asset Class"].astype(str).str.strip().str.lower()=="equity"]
+            if "Ticker" not in df.columns or "Name" not in df.columns or "Sector" not in df.columns:
+                continue
+            registos=[]; vistos=set()
+            for _,row in df.iterrows():
+                tk=str(row.get("Ticker") or "").strip().upper()
+                nome=str(row.get("Name") or "").strip()
+                if not tk or tk in ("-","CASH","USD") or not nome:
+                    continue
+                tk=tk.replace(" ","-").replace(".","-")
+                loc=str(row.get("Location") or "").strip()
+                suf=mapa_sufixo.get(loc,"")
+                if suf and not tk.endswith(suf) and "." not in tk:
+                    tk=tk+suf
+                # Normalização de duplicados conhecidos (ex.: LVMH em Paris)
+                if tk=="LVMH.PA": tk="MC.PA"
+                if tk in vistos: continue
+                vistos.add(tk)
+                setor=mapa_setor.get(str(row.get("Sector") or "").strip(),"Industrials")
+                registos.append((tk,nome,setor))
+            if len(registos)>=100:
+                print(f"MSCI World (URTH): {len(registos)} empresas únicas carregadas.",flush=True)
+                return pd.DataFrame(registos,columns=colunas)
+        except Exception as exc:
+            print("Aviso: falha ao obter CSV do URTH:",type(exc).__name__,flush=True)
+    print("Aviso: a usar lista de contingência MSCI World (15 empresas únicas, sem duplicados).",flush=True)
+    return pd.DataFrame(fallback,columns=colunas)
 
 def empresas():
     return componentes(500)
@@ -884,7 +942,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <button id=watch></button><small id=memoria role=status></small>
 <dialog id=ficha><form method=dialog><button>Fechar ×</button></form><div id=corpo></div></dialog>
 <h2 id=tit></h2><div class="guia"><span id=referencia></span>　<b class="subiu">↑ Subiu</b>　<b class="desceu">↓ Desceu</b>　= Manteve　— Sem comparação</div><div class="filtros"><div><div id=caps role="group" aria-label="Capitalizações, seleção múltipla"></div><small>Podes combinar várias categorias. Escolhe «Todas» para retirar o filtro.</small></div><label><input type="checkbox" id="minGR1" autocomplete="off" checked> Ganho/risco &gt; 1</label><label><input type="checkbox" id="minGR15" autocomplete="off"> Ganho/risco ≥ 1,5</label><label><input type="checkbox" id="minGR" autocomplete="off"> Ganho/risco ≥ 2</label>
-<select id=universo aria-label="Índice ou combinação de índices"><option value="msci+ftse100+600" selected>MSCI World (amostra) + FTSE 100 + S&amp;P 600</option><option value="todos">Todos os índices</option><option value="500">S&amp;P 500</option><option value="400">S&amp;P 400</option><option value="600">S&amp;P 600</option><option value="ftse100">FTSE 100</option><option value="msci">MSCI World (proxy)</option><option value="500+ftse100">S&amp;P 500 + FTSE 100</option><option value="500+msci">S&amp;P 500 + MSCI</option><option value="ftse100+msci">FTSE 100 + MSCI</option></select>
+<select id=universo aria-label="Índice ou combinação de índices"><option value="msci+ftse100+600" selected>MSCI World (URTH) + FTSE 100 + S&amp;P 600</option><option value="todos">Todos os índices</option><option value="500">S&amp;P 500</option><option value="400">S&amp;P 400</option><option value="600">S&amp;P 600</option><option value="ftse100">FTSE 100</option><option value="msci">MSCI World (URTH)</option><option value="500+ftse100">S&amp;P 500 + FTSE 100</option><option value="500+msci">S&amp;P 500 + MSCI</option><option value="ftse100+msci">FTSE 100 + MSCI</option></select>
 <button id=limpar>Limpar filtros</button><small id=cobertura></small></div>
 <div class="controlo"><button id="exportar" disabled>Exportar CSV</button><div id=prioridades></div><button id=resetOrdem>Ordem inicial</button><details><summary>Filtrar colunas</summary>
 <select id=campoFiltro aria-label="Escolher coluna"></select> <span id=valoresFiltro></span> <button id=aplicarFiltro>Aplicar filtro</button><small id=erroFiltro class=n></small></details></div>
@@ -1239,8 +1297,9 @@ function alternarCap(nome){
  if(capsAtivas.size===caps.length-1)capsAtivas.clear();
  filtrar()
 }
-function passa(a,ignorarCap=false){
+function passa(a,ignorarCap=false,ignorarWatch=false){
  if(!cumpre(a))return false;
+ if(!ignorarWatch&&modo==='watch'&&watch.has(a.t))return true;
  return (ignorarCap===true||incluirCap(a))&&
  (!minimoGR||(Number.isFinite(a.rrReal)&&(minimoGR===1?a.rrReal>1:a.rrReal>=minimoGR)))&&
  (!$('universo').value||$('universo').value==='todos'||$('universo').value.split('+').some(ix=>(a.indices||[String(a.origemIndice)]).includes(ix))||a.lista)
@@ -1298,7 +1357,7 @@ $('universo').value='msci+ftse100+600';
 $('universo').onchange=filtrar;
 $('limpar').onclick=()=>{sequencia++;$('resultadosYahoo').textContent='';condicoes=[];minimoGR=0;sincronizarGR();guardarVista();editorFiltro();capsAtivas.clear();$('universo').value='todos';$('q').value='';filtrar()};
 $('universo').hidden=false;
-$('cobertura').textContent='Universo carregado · '+[...new Set(D.acoes.flatMap(a=>a.indices||[a.origemIndice]).filter(Boolean))].map(x=>({ftse100:'FTSE 100',msci:'MSCI World (amostra)'}[x]||'S&P '+x)).join(', ')+' + lista fixa';
+$('cobertura').textContent='Universo carregado · '+[...new Set(D.acoes.flatMap(a=>a.indices||[a.origemIndice]).filter(Boolean))].map(x=>({ftse100:'FTSE 100',msci:'MSCI World (URTH)'}[x]||'S&P '+x)).join(', ')+' + lista fixa';
 function mostrar(id){sequencia++;$('resultadosYahoo').textContent='';setorInteiro=false;modo=id;$('q').value='';render()}
 let linhasCSV=[];
 function csvTabela(linhas){
@@ -1355,7 +1414,7 @@ function render(){
  const emSetor=!!setoresPT[modo]&&!q;
  $('abrirSetor').hidden=!emSetor;
  $('abrirSetor').textContent=setorInteiro?'Ver seleção do setor':'Ver todas as empresas do setor';
- const universoCap=q?D.acoes:D.acoes.filter(a=>passa(a,true)||(modo==='watch'&&(a.externa||a.adicional)));
+ const universoCap=q?D.acoes:D.acoes.filter(a=>passa(a,true,true)||(modo==='watch'&&(a.externa||a.adicional)));
  const base=universoCap.filter(a=>q?corresponde(a,q):
  modo==='watch'?watch.has(a.t):modo==='lista'?a.lista:modo==='todos'||(modo==='sel'?a.selecionada:modo===a.setor&&(a.selecionada||setorInteiro)));
  for(const b of $('caps').children){
@@ -1364,9 +1423,9 @@ function render(){
   const total=emSetor&&!setorInteiro?alvo.sort(comparar).filter(a=>a.decisao.startsWith('Compra')).slice(0,10):alvo;
   b.textContent=b.nomeCap+' · '+(total.length+(total===alvo?0:alvo.filter(a=>a.lista&&!total.includes(a)).length))
  }
- const l=base.filter(a=>q||passa(a)||(modo==='watch'&&(a.externa||a.adicional))).sort((a,b)=>(q?Number(b.t===q)-Number(a.t===q):0)||compararVista(a,b));
+ const l=base.filter(a=>q||passa(a,false,modo==='watch')||(modo==='watch'&&(a.externa||a.adicional))).sort((a,b)=>(q?Number(b.t===q)-Number(a.t===q):0)||compararVista(a,b));
  cobertura(l);
- $('infoCap').textContent=q?'Pesquisa em todas as ações · filtros suspensos':(emSetor&&!setorInteiro?'Até 10 compras e lista fixa. ':'')+(!capsAtivas.size?'':[...capsAtivas].join(' + ')+' · '+l.length+' nesta vista de '+D.acoes.filter(incluirCap).length+' no total.');
+ $('infoCap').textContent=q?'Pesquisa em todas as ações · filtros suspensos':modo==='watch'?'A mostrar as ações da Watch List ('+l.length+' de '+watch.size+' marcadas).':(emSetor&&!setorInteiro?'Até 10 compras e lista fixa. ':'')+(!capsAtivas.size?'':[...capsAtivas].join(' + ')+' · '+l.length+' nesta vista de '+D.acoes.filter(incluirCap).length+' no total.');
 
  linhasCSV=l;
  $('exportar').disabled=!l.length;
@@ -1722,7 +1781,7 @@ $('q').oninput=()=>{
   box.appendChild(b)
  }
 };
-modo=D.pedido||'todos';filtrar();</script>"""
+modo=D.pedido||'watch';filtrar();</script>"""
 
 def comparar_ytd(setor, spy):
     """Fechos ajustados desde a última sessão do ano anterior até à última sessão comum."""
