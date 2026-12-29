@@ -248,79 +248,21 @@ def componentes_ftse100():
         return pd.DataFrame(columns=colunas)
 
 def componentes_msci():
-    # Obtém os componentes reais do ETF iShares MSCI World (URTH) via CSV da iShares/BlackRock.
-    # Em caso de indisponibilidade de rede, recorre a uma lista de contingência sem duplicados.
+    # Proxy representativo de empresas globais MSCI World (ex-EUA / globais de elevada liquidez)
     colunas=["Symbol","Security","GICS Sector"]
-    if DEMO:
-        return pd.DataFrame([(f"MS{i:03d}",f"MSCI fictícia {i}",list(ETF)[i%11]) for i in range(25)],columns=colunas)
-    fallback=[
+    amostra=[
         ("NOVO-B.CO","Novo Nordisk","Health Care"),("ASML.AS","ASML Holding NV","Information Technology"),
-        ("MC.PA","LVMH Moet Hennessy","Consumer Discretionary"),("SAP.DE","SAP SE","Information Technology"),
+        ("LVMH.PA","LVMH Moet Hennessy","Consumer Discretionary"),("SAP.DE","SAP SE","Information Technology"),
         ("NESN.SW","Nestle SA","Consumer Staples"),("SHEL.L","Shell plc","Energy"),
         ("AZN.L","AstraZeneca plc","Health Care"),("TM","Toyota Motor Corp","Consumer Discretionary"),
-        ("SONY","Sony Group Corp","Information Technology"),("OR.PA","L'Oreal SA","Consumer Staples"),
-        ("SIE.DE","Siemens AG","Industrials"),("TTE.PA","TotalEnergies SE","Energy"),
-        ("HSBA.L","HSBC Holdings plc","Financials"),("NVS","Novartis AG","Health Care"),
-        ("ROG.SW","Roche Holding AG","Health Care"),
+        ("SONY","Sony Group Corp","Information Technology"),("MC.PA","LVMH (Paris)","Consumer Discretionary"),
+        ("OR.PA","L'Oreal SA","Consumer Staples"),("SIE.DE","Siemens AG","Industrials"),
+        ("TTE.PA","TotalEnergies SE","Energy"),("HSBA.L","HSBC Holdings plc","Financials"),
+        ("NVS","Novartis AG","Health Care"),("ROG.SW","Roche Holding AG","Health Care"),
     ]
-    mapa_setor={
-        "Information Technology":"Information Technology","Technology":"Information Technology",
-        "Financials":"Financials","Financial Services":"Financials",
-        "Health Care":"Health Care","Healthcare":"Health Care",
-        "Consumer Discretionary":"Consumer Discretionary","Consumer Cyclical":"Consumer Discretionary",
-        "Consumer Staples":"Consumer Staples","Consumer Defensive":"Consumer Staples",
-        "Communication":"Communication Services","Communication Services":"Communication Services",
-        "Industrials":"Industrials","Energy":"Energy","Utilities":"Utilities",
-        "Materials":"Materials","Basic Materials":"Materials","Real Estate":"Real Estate",
-    }
-    mapa_sufixo={
-        "United Kingdom":".L","France":".PA","Germany":".DE","Netherlands":".AS",
-        "Switzerland":".SW","Denmark":".CO","Italy":".MI","Spain":".MC",
-        "Japan":".T","Canada":".TO","Australia":".AX","Hong Kong":".HK",
-        "Sweden":".ST","Norway":".OL","Finland":".HE","Belgium":".BR",
-    }
-    urls=[
-        "https://www.ishares.com/us/products/239696/ishares-msci-world-etf/1467271812596.ajax?fileType=csv&fileName=URTH_holdings&dataType=fund",
-        "https://www.blackrock.com/us/individual/products/239696/ishares-msci-world-etf/1467271812596.ajax?fileType=csv&fileName=URTH_holdings&dataType=fund",
-    ]
-    for url in urls:
-        try:
-            req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0"})
-            with urllib.request.urlopen(req,timeout=30) as resp:
-                texto=resp.read().decode("utf-8-sig",errors="ignore")
-            linhas=texto.splitlines()
-            cab_idx=next((i for i,l in enumerate(linhas) if l.startswith("Ticker,") and "Sector" in l),None)
-            if cab_idx is None:
-                continue
-            df=pd.read_csv(io.StringIO("\n".join(linhas[cab_idx:])))
-            if "Asset Class" in df.columns:
-                df=df[df["Asset Class"].astype(str).str.strip().str.lower()=="equity"]
-            if "Ticker" not in df.columns or "Name" not in df.columns or "Sector" not in df.columns:
-                continue
-            registos=[]; vistos=set()
-            for _,row in df.iterrows():
-                tk=str(row.get("Ticker") or "").strip().upper()
-                nome=str(row.get("Name") or "").strip()
-                if not tk or tk in ("-","CASH","USD") or not nome:
-                    continue
-                tk=tk.replace(" ","-").replace(".","-")
-                loc=str(row.get("Location") or "").strip()
-                suf=mapa_sufixo.get(loc,"")
-                if suf and not tk.endswith(suf) and "." not in tk:
-                    tk=tk+suf
-                # Normalização de duplicados conhecidos (ex.: LVMH em Paris)
-                if tk=="LVMH.PA": tk="MC.PA"
-                if tk in vistos: continue
-                vistos.add(tk)
-                setor=mapa_setor.get(str(row.get("Sector") or "").strip(),"Industrials")
-                registos.append((tk,nome,setor))
-            if len(registos)>=100:
-                print(f"MSCI World (URTH): {len(registos)} empresas únicas carregadas.",flush=True)
-                return pd.DataFrame(registos,columns=colunas)
-        except Exception as exc:
-            print("Aviso: falha ao obter CSV do URTH:",type(exc).__name__,flush=True)
-    print("Aviso: a usar lista de contingência MSCI World (15 empresas únicas, sem duplicados).",flush=True)
-    return pd.DataFrame(fallback,columns=colunas)
+    if DEMO:
+        return pd.DataFrame([(f"MS{i:03d}",f"MSCI fictícia {i}",list(ETF)[i%11]) for i in range(25)],columns=colunas)
+    return pd.DataFrame(amostra, columns=colunas)
 
 def empresas():
     return componentes(500)
@@ -917,12 +859,19 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 #fecharBusca{float:right;margin-left:8px}
 #resultadosYahoo button{margin:2px;text-align:left}
 #painelYahoo:has(#resultadosYahoo:empty),#memoria:empty{display:none}
-.sinoDec{background:transparent;color:#b45309;padding:0 3px;margin:0 0 0 4px;font-size:13px;line-height:1;vertical-align:middle;border-radius:4px}
-.sinoDec:hover{background:#fef3c7}
 @media(max-width:850px){.buscaTopo{width:100%}#painelYahoo{width:100%}}
+#sino{position:relative;display:inline-flex;align-items:center;padding:7px;background:#e0edf1;color:#113c58}
+#novoAlerta{position:absolute;top:2px;right:3px;width:8px;height:8px;background:#cf2838;border:2px solid white;border-radius:50%}
+#avisosWatch{width:min(90vw,560px);max-height:75vh;overflow:auto;color:#143548}
+#avisosWatch h2{font-size:19px}
+#listaAvisos summary{padding:14px 0;border-top:1px solid #dce6e9;font-weight:650}
+#listaAvisos p{margin:0 0 16px;line-height:1.5}
+#watch{padding:12px;line-height:1.42;border:2px solid #113c58;border-radius:8px}
+#watch .p{color:#83efd0}#watch .n{color:#ffb5ac}#watch small{color:#daebf5;margin-top:3px}
+#watch[aria-pressed=true]{border-color:#10a18c}
 </style>
-<header class="topo"><h1>S&amp;P and All world indexes stocks analysis</h1><div class="buscaTopo"><input id=q type=search maxlength=100 placeholder="Nome da empresa ou ticker" aria-label="Pesquisar todas as ações"><button id=buscarYahoo title="Pesquisar no Yahoo Finance">Yahoo Finance</button><button id=ajudaTopo aria-haspopup="dialog">Ajuda</button>
-<div id=painelYahoo><button id=fecharBusca aria-label="Fechar resultados">×</button><div id=resultadosYahoo role=status></div></div></div></header>
+<header class="topo"><h1>S&amp;P and All world indexes stocks analysis</h1><div class="buscaTopo"><input id=q type=search maxlength=100 placeholder="Nome da empresa ou ticker" aria-label="Pesquisar todas as ações"><button id=buscarYahoo title="Pesquisar no Yahoo Finance">Yahoo Finance</button><button id=sino type=button aria-haspopup=dialog aria-label="Notificações da Watch List"><svg aria-hidden=true width=21 height=21 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 21h4M12 2v1"/></svg><span hidden id=novoAlerta></span></button><button id=ajudaTopo aria-haspopup="dialog">Ajuda</button>
+<div id=painelYahoo><button id=fecharBusca aria-label="Fechar resultados">×</button><div id=resultadosYahoo role=status></div></div></div></header><dialog id=avisosWatch aria-labelledby=tituloAvisos><form method=dialog><button style="float:right">Fechar ×</button></form><h2 id=tituloAvisos>Watch List · Mudanças de decisão</h2><p>Abre um aviso para ler a justificação. Ao fechar o painel, só ficam os avisos por ler.</p><div id=listaAvisos></div></dialog>
 <dialog id=guiaTopo aria-labelledby=tituloAjuda><form method=dialog><button style="float:right">Fechar ×</button></form><h2 id=tituloAjuda>Pesquisa e análise</h2>
 <small>A pesquisa por nome ou ticker ignora os filtros. Apaga o texto para voltar à seleção anterior.</small>
 <details><summary>Como ativar a pesquisa externa</summary><p>Na página publicada, executa no computador <code>python dashboard_sp500.py --pesquisa</code> e mantém o terminal aberto. O serviço local requer pandas, numpy e yfinance. Se necessário, autoriza a ligação local no navegador.</p>
@@ -935,21 +884,21 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <p><b>Curto prazo (1 a 4 semanas)</b> exige pelo menos três sinais positivos entre EMA 20, PPO 10−30 (%), MACD e momento de 10 sessões, ou dois com OBV a subir. <b>Médio prazo (mais de 1 até 6 meses)</b> requer preço acima da SMA 50 e SMA 50 acima da SMA 200, ou uma formação de alta. <b>Ambos</b> significa que as duas regras se verificam. Estes horizontes são indicativos e não correspondem a prazos garantidos para atingir o alvo.</p>
 <p>Capitalização em USD, em milhares de milhões. Small Cap abaixo de 2, Mid Cap de 2 a menos de 10, Large Cap de 10 a menos de 200 e Mega Cap a partir de 200. Quando o perfil não inclui a capitalização, o painel pode usar o Nasdaq Stock Screener para títulos em USD, uma estimativa pela cotação e ações em circulação ou uma consulta rápida. Clica na categoria para consultar a fonte. As cotações em euros usam o câmbio EUR/USD disponível. A categoria é independente da pertença ao índice. A posição por dimensão compara empresas do mesmo setor e categoria. As setas continuam a medir o setor completo.</p>
 <p>ATR 14 (%) mede a amplitude diária pelo método de Wilder, em percentagem do preço. O potencial em ATR divide o potencial percentual pelo ATR percentual e indica a distância ao alvo em unidades de volatilidade. Um valor alto pode significar um alvo mais distante. O ganho/risco compara a distância ao alvo com a distância ao stop. Cada limite (&gt; 1, ≥ 1,5 ou ≥ 2) exige um alvo acima do preço e um stop inferior. O volume diário corresponde à última sessão considerada fechada. A seta compara esse volume com a média das 10 sessões anteriores, excluindo o próprio dia. A cotação pode ser mais recente. O volume do dia entra a partir das 16h30 de Nova Iorque nos EUA e das 18h00 de Paris na Europa. Sem 10 sessões anteriores ou com média nula, a variação fica indisponível. O montante negociado é uma aproximação pelo fecho ajustado vezes o volume.</p>
-<p>Os filtros aplicam-se também à lista fixa e à Watch List, sem apagar as escolhas. O filtro de índice inclui a lista fixa. Limpa os filtros para voltar ao universo completo.</p>
+<p>A Watch List abre com todas as ações marcadas. Podes ativar os filtros sem apagar as escolhas. A caixa mostra sempre a lista completa. O retorno YTD é a média simples dos retornos disponíveis no ano da referência, na moeda de cada ação, com o mesmo peso para todas. As datas das últimas cotações podem variar. A diferença compara essa média com o SPY em pontos percentuais. O sino compara decisões válidas ao carregar a página ou atualizar uma ação externa. Os avisos ficam neste navegador até serem lidos. O filtro de índice inclui a lista fixa. Limpa os filtros para voltar ao universo completo.</p>
 <p>As barras comparam o mês anterior com o atual. Passa o cursor sobre as barras para consultar as contagens por categoria. Um travessão indica dados indisponíveis. A percentagem de compra serve para ordenar. A média e o número de opiniões servem para confirmar a Compra forte. A coluna dos analistas indica a opinião mais votada no período atual. Em caso de empate, mostra cada opinião empatada. A classificação automática continua a usar a média de consenso.</p>
 <p>Potencial bruto = (alvo técnico ÷ preço − 1) × 100. O alvo vem da formação ou do máximo das últimas 252 sessões disponíveis. Um máximo anterior pode estar acima do preço mesmo em Venda. Valores negativos indicam queda. O travessão indica dados insuficientes ou ausência de alvo. Sem prazo, custos, impostos ou efeito cambial. Não há garantia de lucro.</p>
 <p>Cada setor mostra até 10 ações, primeiro as de Compra forte e depois as de Compra, pela ordem indicada. Os filtros de coluna combinam-se entre si e com os restantes filtros. A ordenação escolhida muda só a apresentação das linhas. Os valores em falta ficam no fim. O navegador guarda a ordem e os filtros de coluna. As caixas contam os sinais que passam nos filtros. As ações ★ da lista fixa aparecem sempre, mesmo fora das dez primeiras. A seta mede lugares ganhos ou perdidos entre todas as ações analisadas do setor, incluindo entradas e saídas. A sessão de referência segue o calendário do SPY. Os totais incluem ações fora do índice. YTD mede a variação desde o último fecho do ano anterior até à última sessão comum. Cada caixa compara os fechos ajustados do ETF setorial e do SPY, que acompanha o S&amp;P 500. A diferença é expressa em pontos percentuais (p.p.). A comparação de cada ação usa a rentabilidade na sua moeda local. Seleciona uma linha para ver os indicadores.</p></details></dialog><p id=info></p><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><h2 style="margin:8px 0">Setores</h2><div class=g id=sec></div>
 <button id=watch></button><small id=memoria role=status></small>
 <dialog id=ficha><form method=dialog><button>Fechar ×</button></form><div id=corpo></div></dialog>
-<h2 id=tit></h2><div class="guia"><span id=referencia></span>　<b class="subiu">↑ Subiu</b>　<b class="desceu">↓ Desceu</b>　= Manteve　— Sem comparação</div><div class="filtros"><div><div id=caps role="group" aria-label="Capitalizações, seleção múltipla"></div><small>Podes combinar várias categorias. Escolhe «Todas» para retirar o filtro.</small></div><label><input type="checkbox" id="minGR1" autocomplete="off" checked> Ganho/risco &gt; 1</label><label><input type="checkbox" id="minGR15" autocomplete="off"> Ganho/risco ≥ 1,5</label><label><input type="checkbox" id="minGR" autocomplete="off"> Ganho/risco ≥ 2</label>
-<select id=universo aria-label="Índice ou combinação de índices"><option value="msci+ftse100+600" selected>MSCI World (URTH) + FTSE 100 + S&amp;P 600</option><option value="todos">Todos os índices</option><option value="500">S&amp;P 500</option><option value="400">S&amp;P 400</option><option value="600">S&amp;P 600</option><option value="ftse100">FTSE 100</option><option value="msci">MSCI World (URTH)</option><option value="500+ftse100">S&amp;P 500 + FTSE 100</option><option value="500+msci">S&amp;P 500 + MSCI</option><option value="ftse100+msci">FTSE 100 + MSCI</option></select>
+<h2 id=tit></h2><div class="guia"><span id=referencia></span>　<b class="subiu">↑ Subiu</b>　<b class="desceu">↓ Desceu</b>　= Manteve　— Sem comparação</div><div class="filtros"><div><div id=caps role="group" aria-label="Capitalizações, seleção múltipla"></div><small>Podes combinar várias categorias. Escolhe «Todas» para retirar o filtro.</small></div><label><input type="checkbox" id="minGR1" autocomplete="off"> Ganho/risco &gt; 1</label><label><input type="checkbox" id="minGR15" autocomplete="off"> Ganho/risco ≥ 1,5</label><label><input type="checkbox" id="minGR" autocomplete="off"> Ganho/risco ≥ 2</label>
+<select id=universo aria-label="Índice ou combinação de índices"><option value="msci+ftse100+600" selected>MSCI World (amostra) + FTSE 100 + S&amp;P 600</option><option value="todos">Todos os índices</option><option value="500">S&amp;P 500</option><option value="400">S&amp;P 400</option><option value="600">S&amp;P 600</option><option value="ftse100">FTSE 100</option><option value="msci">MSCI World (proxy)</option><option value="500+ftse100">S&amp;P 500 + FTSE 100</option><option value="500+msci">S&amp;P 500 + MSCI</option><option value="ftse100+msci">FTSE 100 + MSCI</option></select>
 <button id=limpar>Limpar filtros</button><small id=cobertura></small></div>
 <div class="controlo"><button id="exportar" disabled>Exportar CSV</button><div id=prioridades></div><button id=resetOrdem>Ordem inicial</button><details><summary>Filtrar colunas</summary>
 <select id=campoFiltro aria-label="Escolher coluna"></select> <span id=valoresFiltro></span> <button id=aplicarFiltro>Aplicar filtro</button><small id=erroFiltro class=n></small></details></div>
 <div id=ativos></div><small class=instrucoes>Clica nos títulos pela ordem de prioridade. Novo clique inverte a seta. Usa × para remover um critério. As posições e as setas diárias mantêm o ranking do setor.</small>
 <div id=legendaVotos></div><div id=chaveDec><b>Como se decide</b> · As colunas a verde mostram a decisão e os seus critérios. Os pontos somam os 7 indicadores, a tendência e a formação.<br><b>Venda</b> ≤ −3　 <b>Manter</b> −2 a 2　 <b>Compra</b> ≥ 3　 <b>Compra forte</b> ≥ 7 com confirmação dos analistas.</div>
 <details id=dados><summary id=resDados></summary><div id=listaDados></div></details>
-<label><input type=checkbox id=verCapital> Mostrar capitalização em milhares de milhões de USD</label>　<button id=abrirSetor hidden></button> <span id=infoCap></span><div id=tab></div><div id=det></div>
+<label><input type=checkbox id=verCapital> Mostrar capitalização em milhares de milhões de USD</label>　<button id=filtrarWatch hidden>Aplicar filtros à Watch List</button> <button id=abrirSetor hidden></button> <span id=infoCap></span><div id=tab></div><div id=det></div>
 <script>const D=__RESUMO__;const $=i=>document.getElementById(i),e=x=>String(x??'—').replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),pc=x=>x==null?'—':`<span class=${x>=0?'p':'n'}>${x.toFixed(1)}%</span>`;
 function fmtYtd(x,unidade='%'){
  if(!Number.isFinite(x))return '—';
@@ -1045,50 +994,26 @@ try{
   if(atual===null)localStorage.setItem(chave,JSON.stringify([...watch]));
  }
 }catch{avisoLocal()}
+let usarFiltrosWatch=false;
+$('filtrarWatch').onclick=()=>{usarFiltrosWatch=!usarFiltrosWatch;render()};
 function contador(){
- $('watch').innerHTML='<b>☑ Watch List · '+watch.size+'</b><br>Ver ações marcadas';
+ const grupo=D.acoes.filter(a=>watch.has(a.t));
+ const ano=(D.sessao||D.data||'').slice(0,4);
+ const val=grupo.filter(a=>Number.isFinite(a.ytd)&&a.data?.startsWith(ano));
+ const media=val.length?val.reduce((x,a)=>x+a.ytd,0)/val.length:null;
+ const dif=media!=null&&Number.isFinite(D.sp)?media-D.sp:null;
+ const total=dec=>grupo.filter(a=>a.decisao===dec).length;
+ const acima=media==null?'Sem retornos comparáveis':val.filter(a=>a.ytd>media).length+' acima da média';
+ $('watch').innerHTML=`<b>☑ Watch List · ${grupo.length}</b><br>Média YTD · ${fmtYtd(media)}<br>S&amp;P 500 (SPY) YTD · ${fmtYtd(D.sp)}<br>Diferença · ${fmtYtd(dif,' p.p.')}<br>${acima}<br><b>Compra forte · ${total('Compra forte')}</b><br>Compra · ${total('Compra')}<small>YTD disponível · ${val.length}/${grupo.length}${watch.size>grupo.length?' · '+(watch.size-grupo.length)+' fora da análise':''}</small>`
 }
 function marcar(t,ativo){
  if(ativo)watch.add(t);else watch.delete(t);
  salvarExterna(D.acoes.find(a=>a.t===t));
  try{localStorage.setItem(chave,JSON.stringify([...watch]))}catch{avisoLocal()}
- contador();
+ atualizarAvisos(t);contador();
  if(modo==='watch'&&!$('q').value.trim())render();
 }
-$('watch').onclick=()=>mostrar('watch');contador();
-const chaveSinos='sp500.sinos.lidos.v1.'+ambienteWatch;
-let sinosLidos=new Set();
-try{sinosLidos=new Set(JSON.parse(localStorage.getItem(chaveSinos)||'[]'))}catch{}
-const mapaAnterior=new Map(D.rankingAnterior.map(a=>[a.t,a]));
-function chaveAlteracao(a){
- const ant=mapaAnterior.get(a.t);
- if(!ant||!a.serie||!ant.decisao||ant.decisao===a.decisao||a.data!==D.sessao)return null;
- return `${a.t}|${a.data}|${ant.decisao}->${a.decisao}`;
-}
-function temSinoAtivo(a){
- if(!watch.has(a.t))return false;
- const ch=chaveAlteracao(a);
- return !!ch&&!sinosLidos.has(ch);
-}
-function justificarMudanca(ant,atual){
- const partes=[];
- if(Number.isFinite(ant.pontos)&&Number.isFinite(atual.pontos)&&ant.pontos!==atual.pontos){
-  const dif=atual.pontos-ant.pontos;
-  partes.push(`Pontuação passou de ${ant.pontos} para ${atual.pontos} (${dif>0?'+':''}${dif}).`);
- }
- if(ant.tendencia&&atual.tendencia&&ant.tendencia!==atual.tendencia){
-  partes.push(`Tendência mudou de ${ant.tendencia} para ${atual.tendencia}.`);
- }
- if(ant.formacao&&atual.formacao&&ant.formacao!==atual.formacao){
-  partes.push(`Formação gráfica: «${atual.formacao}» (antes «${ant.formacao}»).`);
- }
- if(!partes.length){
-  if(atual.decisao==='Compra forte')partes.push('Passou a cumprir também os critérios de consenso dos analistas.');
-  else if(ant.decisao==='Compra forte'&&atual.decisao==='Compra')partes.push('Deixou de cumprir os critérios de consenso dos analistas para Compra forte.');
-  else partes.push('Alteração de sinal face à sessão anterior.');
- }
- return partes.join(' ');
-}
+$('watch').onclick=()=>mostrar('watch');
 function variacao(x){
  return x==null?'—':(x>0?'+':'')+num(100*x)+'%';
 }
@@ -1200,15 +1125,15 @@ const colunas=[
  ['ytd','YTD (%)','num'],['supera','Supera setor','cat']];
 const config=new Map(colunas.map(c=>[c[0],c]));
 const chaveVista='sp500.vista.v2.'+(D.demo?'demo':'real');
-let criterios=[],condicoes=[],minimoGR=1;
+let criterios=[],condicoes=[],minimoGR=0;
 try{
  const v=JSON.parse(localStorage.getItem(chaveVista)||'{}');
- if([1,1.5,2].includes(v.minimoGR))minimoGR=v.minimoGR;
+ if([1.5,2].includes(v.minimoGR)||(v.minimoGR===1&&v.grEscolhido===true))minimoGR=v.minimoGR;
  if(Array.isArray(v.criterios))criterios=v.criterios.filter(o=>o&&config.has(o.k)&&[1,-1].includes(o.d));
  if(Array.isArray(v.condicoes))condicoes=v.condicoes.filter(o=>o&&config.has(o.k)&&typeof o.de==='string'&&typeof o.ate==='string');
 }catch{avisoLocal()}
 function guardarVista(){
- try{localStorage.setItem(chaveVista,JSON.stringify({criterios,condicoes,minimoGR}))}catch{avisoLocal()}
+ try{localStorage.setItem(chaveVista,JSON.stringify({criterios,condicoes,minimoGR,grEscolhido:true}))}catch{avisoLocal()}
 }
 function campo(a,k){
  if(k==='fin')return a.fin?.estado;
@@ -1287,7 +1212,7 @@ $('aplicarFiltro').onclick=()=>{
 };
 $('resetOrdem').onclick=()=>{criterios=[];guardarVista();render()};
 const caps=['Todas','Mega Cap','Large Cap','Mid Cap','Small Cap','Sem dados'];
-const capsAtivas=new Set(['Mega Cap','Large Cap']);
+const capsAtivas=new Set(['Mega Cap','Large Cap','Mid Cap']);
 const capAtiva=nome=>nome==='Todas'?capsAtivas.size===0:capsAtivas.has(nome);
 const incluirCap=a=>!capsAtivas.size||capsAtivas.has(a.capGrupo||'Sem dados');
 function alternarCap(nome){
@@ -1297,9 +1222,8 @@ function alternarCap(nome){
  if(capsAtivas.size===caps.length-1)capsAtivas.clear();
  filtrar()
 }
-function passa(a,ignorarCap=false,ignorarWatch=false){
+function passa(a,ignorarCap=false){
  if(!cumpre(a))return false;
- if(!ignorarWatch&&modo==='watch'&&watch.has(a.t))return true;
  return (ignorarCap===true||incluirCap(a))&&
  (!minimoGR||(Number.isFinite(a.rrReal)&&(minimoGR===1?a.rrReal>1:a.rrReal>=minimoGR)))&&
  (!$('universo').value||$('universo').value==='todos'||$('universo').value.split('+').some(ix=>(a.indices||[String(a.origemIndice)]).includes(ix))||a.lista)
@@ -1357,8 +1281,8 @@ $('universo').value='msci+ftse100+600';
 $('universo').onchange=filtrar;
 $('limpar').onclick=()=>{sequencia++;$('resultadosYahoo').textContent='';condicoes=[];minimoGR=0;sincronizarGR();guardarVista();editorFiltro();capsAtivas.clear();$('universo').value='todos';$('q').value='';filtrar()};
 $('universo').hidden=false;
-$('cobertura').textContent='Universo carregado · '+[...new Set(D.acoes.flatMap(a=>a.indices||[a.origemIndice]).filter(Boolean))].map(x=>({ftse100:'FTSE 100',msci:'MSCI World (URTH)'}[x]||'S&P '+x)).join(', ')+' + lista fixa';
-function mostrar(id){sequencia++;$('resultadosYahoo').textContent='';setorInteiro=false;modo=id;$('q').value='';render()}
+$('cobertura').textContent='Universo carregado · '+[...new Set(D.acoes.flatMap(a=>a.indices||[a.origemIndice]).filter(Boolean))].map(x=>({ftse100:'FTSE 100',msci:'MSCI World (amostra)'}[x]||'S&P '+x)).join(', ')+' + lista fixa';
+function mostrar(id){usarFiltrosWatch=false;sequencia++;$('resultadosYahoo').textContent='';setorInteiro=false;modo=id;$('q').value='';render()}
 let linhasCSV=[];
 function csvTabela(linhas){
  const sim=x=>x?'Sim':'Não';
@@ -1412,9 +1336,13 @@ function render(){
 
  const q=termoBusca($('q').value)||normalizarBusca($('q').value);
  const emSetor=!!setoresPT[modo]&&!q;
+ const emWatch=modo==='watch'&&!q,livre=emWatch&&!usarFiltrosWatch;
+ $('watch').setAttribute?.('aria-pressed',String(emWatch));
+ $('filtrarWatch').hidden=!emWatch;
+ $('filtrarWatch').textContent=livre?'Aplicar filtros à Watch List':'Mostrar toda a Watch List';
  $('abrirSetor').hidden=!emSetor;
  $('abrirSetor').textContent=setorInteiro?'Ver seleção do setor':'Ver todas as empresas do setor';
- const universoCap=q?D.acoes:D.acoes.filter(a=>passa(a,true,true)||(modo==='watch'&&(a.externa||a.adicional)));
+ const universoCap=q||livre?D.acoes:D.acoes.filter(a=>passa(a,true));
  const base=universoCap.filter(a=>q?corresponde(a,q):
  modo==='watch'?watch.has(a.t):modo==='lista'?a.lista:modo==='todos'||(modo==='sel'?a.selecionada:modo===a.setor&&(a.selecionada||setorInteiro)));
  for(const b of $('caps').children){
@@ -1423,17 +1351,17 @@ function render(){
   const total=emSetor&&!setorInteiro?alvo.sort(comparar).filter(a=>a.decisao.startsWith('Compra')).slice(0,10):alvo;
   b.textContent=b.nomeCap+' · '+(total.length+(total===alvo?0:alvo.filter(a=>a.lista&&!total.includes(a)).length))
  }
- const l=base.filter(a=>q||passa(a,false,modo==='watch')||(modo==='watch'&&(a.externa||a.adicional))).sort((a,b)=>(q?Number(b.t===q)-Number(a.t===q):0)||compararVista(a,b));
+ const l=base.filter(a=>q||livre||passa(a)).sort((a,b)=>(q?Number(b.t===q)-Number(a.t===q):0)||compararVista(a,b));
  cobertura(l);
- $('infoCap').textContent=q?'Pesquisa em todas as ações · filtros suspensos':modo==='watch'?'A mostrar as ações da Watch List ('+l.length+' de '+watch.size+' marcadas).':(emSetor&&!setorInteiro?'Até 10 compras e lista fixa. ':'')+(!capsAtivas.size?'':[...capsAtivas].join(' + ')+' · '+l.length+' nesta vista de '+D.acoes.filter(incluirCap).length+' no total.');
+ $('infoCap').textContent=livre?'Lista completa · filtros suspensos':q?'Pesquisa em todas as ações · filtros suspensos':(emSetor&&!setorInteiro?'Até 10 compras e lista fixa. ':'')+(!capsAtivas.size?'':[...capsAtivas].join(' + ')+' · '+l.length+' nesta vista de '+D.acoes.filter(incluirCap).length+' no total.');
 
  linhasCSV=l;
  $('exportar').disabled=!l.length;
  $('exportar').textContent='Exportar CSV ('+l.length+')';
- $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compra forte, compra e lista fixa',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length;
+ $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compra forte, compra e lista fixa',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length+(emWatch&&usarFiltrosWatch?' de '+D.acoes.filter(a=>watch.has(a.t)).length:'');
  if($('det').dataset)$('det').dataset.ativo='';
  $('det').innerHTML='';
- $('tab').innerHTML=l.length?'<table><colgroup><col style="width:2.000000%"><col style="width:4.000000%"><col style="width:8.095238%"><col style="width:5.619048%"><col style="width:3.619048%"><col style="width:5.047619%"><col style="width:6.190476%"><col style="width:7.428571%"><col style="width:3.523810%"><col style="width:4.857143%"><col style="width:5.047619%"><col style="width:4.476190%"><col style="width:4.476190%"><col style="width:6.857143%"><col style="width:6.095238%"><col style="width:4.000000%"><col style="width:4.380952%"><col style="width:5.619048%"><col style="width:4.476190%"><col style="width:4.190476%"></colgroup><thead><tr><th>☑</th>'+cabecalhos()+'</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):a.externa?' · Yahoo Finance':a.adicional?' · Análise adicional':' · Lista fixa'}</small>${a.externa?'<small>Externa · '+e(a.data)+'</small>':''}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${temSinoAtivo(a)?`<button type="button" class="sinoDec" data-sino="${e(a.t)}" title="Nova alteração de decisão" aria-label="Ver alteração de decisão de ${e(a.t)}">🔔</button>`:''}${prazo(a)}<td>${pts(a.pontos)}${a.serie?'<small class="notaPt">Indic. '+pts(a.ind.reduce((n,i)=>n+i[2],0))+'</small>':''}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${e(a.formacao)} ${a.serie?'<small>'+pts(a.pontosFormacao)+' pts</small>':''}<td>${barras(a)}<td>${num(a.rr)}<td>${pct(a.potencial)}<td class="campoCap">${capital(a)}<td>${num(a.preco)} ${a.moeda}<td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${a.avaliacao==='Subvalorizada'?'Subvaloriz.':e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${volumeDiario(a)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?(watch.size?'Nenhuma ação marcada corresponde aos filtros. Usa «Limpar filtros» para ver a lista completa.':'Marca uma ação em Todas as ações para a veres aqui.'):'Sem resultados.';
+ $('tab').innerHTML=l.length?'<table><colgroup><col style="width:2.000000%"><col style="width:4.000000%"><col style="width:8.095238%"><col style="width:5.619048%"><col style="width:3.619048%"><col style="width:5.047619%"><col style="width:6.190476%"><col style="width:7.428571%"><col style="width:3.523810%"><col style="width:4.857143%"><col style="width:5.047619%"><col style="width:4.476190%"><col style="width:4.476190%"><col style="width:6.857143%"><col style="width:6.095238%"><col style="width:4.000000%"><col style="width:4.380952%"><col style="width:5.619048%"><col style="width:4.476190%"><col style="width:4.190476%"></colgroup><thead><tr><th>☑</th>'+cabecalhos()+'</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):a.externa?' · Yahoo Finance':a.adicional?' · Análise adicional':' · Lista fixa'}</small>${a.externa?'<small>Externa · '+e(a.data)+'</small>':''}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${pts(a.pontos)}${a.serie?'<small class="notaPt">Indic. '+pts(a.ind.reduce((n,i)=>n+i[2],0))+'</small>':''}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${e(a.formacao)} ${a.serie?'<small>'+pts(a.pontosFormacao)+' pts</small>':''}<td>${barras(a)}<td>${num(a.rr)}<td>${pct(a.potencial)}<td class="campoCap">${capital(a)}<td>${num(a.preco)} ${a.moeda}<td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${a.avaliacao==='Subvalorizada'?'Subvaloriz.':e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${volumeDiario(a)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?(watch.size?'Nenhuma ação marcada corresponde aos filtros. Usa «Limpar filtros» para ver a lista completa.':'Marca uma ação em Todas as ações para a veres aqui.'):'Sem resultados.';
  if(modo==='watch'&&!q){
   for(const t of watch)if(!D.acoes.some(a=>a.t===t)){
    const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>marcar(t,false);$('tab').appendChild(b)
@@ -1446,22 +1374,6 @@ function render(){
   check.onchange=()=>marcar(t,check.checked);
   r.onclick=ev=>{
    if(ev.target.closest('td')===check.parentElement)return;
-   const btnSino=ev.target.closest('.sinoDec');
-   if(btnSino){
-    ev.stopPropagation();
-    const acao=D.acoes.find(x=>x.t===btnSino.dataset.sino);
-    const ant=mapaAnterior.get(acao.t);
-    const ch=chaveAlteracao(acao);
-    const texto=justificarMudanca(ant,acao);
-    $('corpo').innerHTML=`<small>${e(acao.t)} · Sessão ${e(acao.data)}</small><h2>${e(ant.decisao)} → ${e(acao.decisao)}</h2><p>${e(texto)}</p>`;
-    $('ficha').showModal();
-    if(ch){
-     sinosLidos.add(ch);
-     try{localStorage.setItem(chaveSinos,JSON.stringify([...sinosLidos].slice(-500)))}catch{}
-    }
-    btnSino.remove();
-    return;
-   }
    if(ev.target.closest('.campoFin,.campoCap,.analiseVotos'))ficha(D.acoes.find(a=>a.t===t));else detalhe(t)
   }
  }
@@ -1741,7 +1653,7 @@ async function procurarFora(t){
   dados.apoio=fracaoCompra(dados.votos);
   const i=D.acoes.findIndex(a=>a.t===t);
   if(i<0)D.acoes.push(dados);else if(D.acoes[i].externa)D.acoes[i]=dados;
-  salvarExterna(dados);
+  salvarExterna(dados);atualizarAvisos(t);contador();
   $('q').value=t;render();
   box.textContent='Análise de '+t+' · '+dados.data+'. Marca a caixa na tabela para guardar na Watch List.';
   $('tit').scrollIntoView();return
@@ -1781,7 +1693,85 @@ $('q').oninput=()=>{
   box.appendChild(b)
  }
 };
-modo=D.pedido||'watch';filtrar();</script>"""
+const chaveAvisos=chave+'.alteracoes.v1';
+const resumoSinal=a=>({t:a.t,data:a.data,decisao:a.decisao,pontos:a.pontos,tendencia:a.tendencia,formacao:a.formacao,
+ sinais:a.sinais||a.ind?.map(x=>x[2]),semConsenso:a.media==null||!a.n,versao:a.externa?a.recolha:D.recolha});
+function motivoAviso(ant,agora){
+ const p=agora.pontos;
+ const partes=[];
+ if(Number.isFinite(ant.pontos)&&ant.pontos!==p)partes.push('A pontuação passou de '+ant.pontos+' para '+p+'.');
+ if(ant.tendencia&&agora.tendencia!==ant.tendencia)partes.push('A tendência passou de '+ant.tendencia.toLowerCase()+' para '+agora.tendencia.toLowerCase()+'.');
+ if(ant.formacao&&ant.formacao!==agora.formacao)partes.push('Formação atual: '+agora.formacao+'.');
+ const nomes=['EMA 20','PPO','MACD','momento','RSI','estocástico','OBV'];
+ const mudancas=nomes.flatMap((nome,i)=>{
+  const antes=ant.sinais?.[i],depois=agora.sinais?.[i];
+  if(!Number.isFinite(antes)||!Number.isFinite(depois)||antes===depois)return [];
+  return [nome+(depois>antes?' melhorou':' piorou')]
+ });
+ if(mudancas.length&&partes.length<3)partes.push(mudancas.slice(0,2).join(' e ')+'.');
+ if(p>=7)partes.push(agora.decisao==='Compra forte'?'O consenso dos analistas confirma a compra forte.':agora.semConsenso?'Faltam dados dos analistas para confirmar a compra forte.':'O consenso dos analistas não confirma a compra forte.');
+ else partes.push(p>=3?'O sinal de compra exige pelo menos 3 pontos.':p<=-3?'Com −3 pontos ou menos, o modelo indica venda.':'Entre −2 e 2 pontos, o modelo indica manter.');
+ if(!Number.isFinite(ant.pontos))partes.unshift('Pontuação atual: '+p+'.');
+ return partes.join(' ')
+}
+function lerAvisos(){
+ try{
+ const valor=JSON.parse(localStorage.getItem(chaveAvisos)||'null');
+ if(valor?.base&&Array.isArray(valor.pendentes))return valor
+ }catch{avisoLocal()}
+ return {base:{},pendentes:[]}
+}
+let caixa=lerAvisos();
+function sinalizar(){
+ const n=caixa.pendentes.length;
+ $('novoAlerta').hidden=!n;
+ $('sino').title=n?'Alterações por ler · '+n:'Sem alterações por ler';
+ $('sino').setAttribute?.('aria-label','Watch List · '+$('sino').title)
+}
+function guardarAvisos(){
+ try{localStorage.setItem(chaveAvisos,JSON.stringify(caixa))}catch{avisoLocal()}
+ sinalizar()
+}
+function atualizarAvisos(ticker=null){
+ const anteriores=new Map(D.rankingAnterior.map(a=>[a.t,a]));
+ for(const t of Object.keys(caixa.base))if(!watch.has(t))delete caixa.base[t];
+ caixa.pendentes=caixa.pendentes.filter(n=>watch.has(n.t));
+ for(const a of D.acoes){
+  if(!watch.has(a.t)||(ticker&&ticker!==a.t)||!a.serie||!a.data||!ordem.slice(0,4).includes(a.decisao))continue;
+  const atual=resumoSinal(a);
+  const previo=anteriores.get(a.t);
+  const ant=caixa.base[a.t]||(!ticker&&previo?.data===D.dataAnterior&&a.data===D.sessao&&previo.data<a.data?previo:null);
+  if(ant&&(ant.data>a.data||(ant.versao&&atual.versao&&ant.versao>atual.versao)))continue;
+  if(ant&&ant.decisao!==atual.decisao&&ordem.slice(0,4).includes(ant.decisao)){
+    caixa.pendentes.unshift({t:a.t,nome:a.nome,data:a.data,antes:ant.decisao,depois:a.decisao,texto:motivoAviso(ant,atual)})
+  }
+  caixa.base[a.t]=atual
+ }
+ guardarAvisos()
+}
+function abrirAvisos(){
+ const painel=$('listaAvisos');
+ painel.textContent=caixa.pendentes.length?'':'Não há alterações de decisão por ler.';
+ for(const n of caixa.pendentes){
+  const item=document.createElement('details'),titulo=document.createElement('summary'),texto=document.createElement('p');
+  titulo.textContent=n.t+' · '+n.antes+' → '+n.depois+' · '+n.data.split('-').reverse().join('/');
+  texto.textContent=n.nome+' · '+n.texto;
+  item.appendChild(titulo);item.appendChild(texto);painel.appendChild(item);
+  item.ontoggle=()=>{
+   if(!item.open||item.lido)return;
+   item.lido=true;
+   caixa.pendentes=caixa.pendentes.filter(x=>x!==n);
+   titulo.textContent+=' ✓';
+   guardarAvisos()
+  }
+ }
+ $('avisosWatch').showModal()
+}
+$('sino').onclick=abrirAvisos;
+$('avisosWatch').onclose=()=>{$('listaAvisos').textContent=''};
+atualizarAvisos();
+contador();
+modo=D.pedido||'todos';filtrar();</script>"""
 
 def comparar_ytd(setor, spy):
     """Fechos ajustados desde a última sessão do ano anterior até à última sessão comum."""
@@ -1816,7 +1806,7 @@ def recuperar_sessao(html, data):
     if not linhas or sum(a.get("data")==data for a in linhas)<=len(linhas)/2:
         return []
     campos=("t","setor","data","decisao","prazo","votos","potencial","rrReal","ajustado","pontos","tendencia","formacao")
-    return [{k:a.get(k) for k in campos} for a in linhas]
+    return [dict({k:a.get(k) for k in campos},sinais=[v[2] for v in a.get("ind",[])]) for a in linhas]
 
 def comparar_sessoes(out, px, acoes):
     ref=px.get("SPY")
@@ -1834,7 +1824,7 @@ def comparar_sessoes(out, px, acoes):
                 dec="Compra"
             pot=round(100*(b["alvo"]/b["preco"]-1),2) if b["alvo"] and b["preco"] else None
             registos.append(dict(t=a["t"],setor=a["setor"],data=b["data"],decisao=dec,
-                                 prazo=b["prazo"],votos=a.get("votos"),rrReal=b.get("rrReal"),ajustado=round(pot/b["atrPct"],2) if pot is not None and b.get("atrPct") else None,potencial=pot,pontos=b.get("pontos"),tendencia=b.get("tendencia"),formacao=b.get("formacao")))
+                                 pontos=b["pontos"],tendencia=b["tendencia"],formacao=b["formacao"],sinais=[v[2] for v in b["ind"]],prazo=b["prazo"],votos=a.get("votos"),rrReal=b.get("rrReal"),ajustado=round(pot/b["atrPct"],2) if pot is not None and b.get("atrPct") else None,potencial=pot))
         return hoje,anterior,registos
     try:
         if os.getenv("GITHUB_ACTIONS")=="true":
@@ -1843,7 +1833,7 @@ def comparar_sessoes(out, px, acoes):
             url=f"https://{owner.lower()}.github.io/{project}/?ranking={int(time.time())}"
             req=urllib.request.Request(url,headers={"User-Agent":"Dashboard-SP500/1.0"})
             with urllib.request.urlopen(req,timeout=10) as resposta:
-                html=resposta.read(8*1024*1024).decode("utf-8",errors="ignore")
+                html=resposta.read(32*1024*1024).decode("utf-8",errors="ignore")
         else:
             html=out.read_text(encoding="utf-8")
         registos=recuperar_sessao(html,anterior)
@@ -1873,7 +1863,7 @@ def consultar_acao(t):
     moeda=i.get("currency") or meta.get("currency") or "—"
     if not re.fullmatch(r"[a-zA-Z]{3,5}",moeda): moeda="—"
     a=dict(t=t,nome=i.get("longName") or i.get("shortName") or meta.get("longName") or t,
-           setor=setor if setor in ETF else "Outro",moeda=moeda,lista=False,indice=False,indices=[],externa=True,
+           setor=setor if setor in ETF else "Outro",moeda=moeda,lista=False,indice=False,indices=[],externa=True,recolha=int(time.time()),
            votos=None,anterior=None,fin=resumo_financeiro(i,setor),avaliacao="Sem dados",
            data=str(d.index[-1].date()),preco=round(float(d.Close.iloc[-1]),4),
            decisao="Sem dados",formacao=f"Histórico curto ({len(d)}/{MIN_SESSOES})",linhas=[],stop=None)
@@ -2071,7 +2061,7 @@ def main():
     setores.sort(key=lambda s: -(s["ytd"] if s["ytd"] is not None else -999))
     mes = dt.datetime.now(dt.timezone.utc).month
     nomes_meses = "Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez".split()
-    dados = dict(ampliado=AMPLIAR,meses=[nomes_meses[mes-2],nomes_meses[mes-1]],demo=DEMO, data=ultima, total=len(ticks), analisadas=len(acoes),
+    dados = dict(recolha=int(time.time()),ampliado=AMPLIAR,meses=[nomes_meses[mes-2],nomes_meses[mes-1]],demo=DEMO, data=ultima, total=len(ticks), analisadas=len(acoes),
                  gerado=dt.datetime.now(dt.timezone.utc).strftime("%d/%m/%Y %H:%M UTC"), sp=sp, setores=setores, acoes=acoes+pendentes)
     out = pathlib.Path(__file__).with_name("dashboard.html")
     sessao,dataAnterior,rankingAnterior=comparar_sessoes(out,px,acoes)
