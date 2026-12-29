@@ -237,17 +237,34 @@ def resumo_financeiro(i, setor):
                 riscos=riscos, moeda=i.get("financialCurrency"), trimestre=trimestre,
                 atividade=i.get("industry"), perfil=perfil[:950]+("…" if len(perfil)>950 else ""))
 
+CATEGORIAS = ("strongBuy","buy","hold","sell","strongSell")
+
+def contar_opinioes(df):
+    # Só o período corrente. Nunca inferir contagens a partir da média.
+    if df is None or df.empty or not {"period",*CATEGORIAS}.issubset(df.columns):
+        return None
+    atual=df.loc[df["period"]=="0m",list(CATEGORIAS)]
+    if len(atual)!=1:
+        return None
+    valores=pd.to_numeric(atual.iloc[0],errors="coerce")
+    if valores.isna().any() or any(not np.isfinite(x) or x<0 or x!=int(x) for x in valores):
+        return None
+    votos=[int(x) for x in valores]
+    return votos if sum(votos)>0 else None
+
 def enriquecer(acoes):
     import math
     if not DEMO:
         import yfinance as yf
-    limites = 0
+    limites = falhas_votos = 0
     for a in sorted(acoes,key=lambda a:(not a["lista"],-a.get("pontos",-99))):
         t = a["t"]
         i = {}
+        a["votos"] = None
         if DEMO:
             j = sum(map(ord,t))%5
             if j != 4:
+                a["votos"] = [[14,6,0,0,0],[9,8,3,0,0],[4,11,4,1,0],[0,12,7,0,1]][j]
                 i = dict(totalRevenue=12e9,netIncomeToCommon=[-1,1,2,3][j]*1e9,
                     operatingCashflow=(j-0.5)*1e9,financialCurrency=a["moeda"],
                     revenueGrowth=[-.1,-.03,.07,.2][j],earningsQuarterlyGrowth=[None,-.1,.04,.23][j],
@@ -257,14 +274,24 @@ def enriquecer(acoes):
                     recommendationMean=1.3+j*.4,numberOfAnalystOpinions=20,
                     targetMeanPrice=(a.get("preco") or 0)*1.15)
         elif limites<3:
+            empresa = None
             try:
-                i = yf.Ticker(t).info or {}
+                empresa = yf.Ticker(t)
+                i = empresa.info or {}
                 limites = 0
             except Exception as exc:
                 print("Perfil indisponível:",t,type(exc).__name__,flush=True)
                 if "RateLimit" in type(exc).__name__ or "429" in str(exc):
                     limites += 1
                     if limites<3: time.sleep(10*limites)
+            if empresa is not None and limites==0 and falhas_votos<3:
+                try:
+                    a["votos"]=contar_opinioes(empresa.get_recommendations())
+                    falhas_votos=0
+                except Exception as exc:
+                    if "RateLimit" in type(exc).__name__ or "429" in str(exc):
+                        falhas_votos+=1
+                    print("Distribuição indisponível:",t,type(exc).__name__,flush=True)
         a["fin"] = resumo_financeiro(i,a["setor"])
         for chave, campo in (("media","recommendationMean"),("n","numberOfAnalystOpinions"),("alvoA","targetMeanPrice")):
             x = i.get(campo)
@@ -302,6 +329,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <p>A posição é calculada entre todas as ações analisadas do mesmo setor. A ordem é Compra forte, Compra, Manter e Venda. Em caso de empate contam a pontuação técnica, o rácio ganho/risco e o símbolo.</p>
 <p>Sete indicadores, tendência (±2) e formação gráfica (±2). Compra a partir de 3 pontos. Compra forte a partir de 7 com média dos analistas até 2 e pelo menos 10 opiniões. Manter entre −2 e 2. Venda abaixo de −2.</p>
 <p><b>Curto prazo (1 a 4 semanas)</b> exige pelo menos três sinais positivos entre EMA 20, oscilador 3−13, MACD e momento de 10 sessões, ou dois com OBV a subir. <b>Médio prazo (mais de 1 até 6 meses)</b> requer preço acima da SMA 50 e SMA 50 acima da SMA 200, ou uma formação de alta. <b>Ambos</b> significa que as duas regras se verificam. Estes horizontes são indicativos e não correspondem a prazos garantidos para atingir o alvo.</p>
+<p>A coluna dos analistas indica a opinião mais votada no período atual e quantos analistas a escolheram em relação ao total das cinco categorias no mesmo período. Em caso de empate, mostra cada opinião empatada. A classificação automática continua a usar a média de consenso.</p>
 <p>Potencial bruto = (alvo técnico ÷ preço − 1) × 100. O alvo vem da formação ou do máximo das últimas 252 sessões disponíveis. Um máximo anterior pode estar acima do preço mesmo em Venda. Valores negativos indicam queda. O travessão indica dados insuficientes ou ausência de alvo. Sem prazo, custos, impostos ou efeito cambial. Não há garantia de lucro.</p>
 <p>A seleção reúne até 10 compras fortes por setor e todas as ações ★ da lista. Os totais incluem ações fora do índice. As comparações usam ETF setoriais dos EUA e rentabilidades em moeda local. Seleciona uma linha para ver os indicadores.</p></details><h2 id=tit></h2><div class=w id=tab></div><div id=det></div>
 <script>const D=__DADOS__;const $=i=>document.getElementById(i),e=x=>String(x??'—').replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),pc=x=>x==null?'—':`<span class=${x>=0?'p':'n'}>${x.toFixed(1)}%</span>`;
@@ -390,6 +418,15 @@ function ficha(a){
  ${D.demo?'':`<p><a href="${url}profile/" target="_blank" rel="noopener">Perfil</a> · <a href="${url}financials/" target="_blank" rel="noopener">Demonstrações financeiras</a> · <a href="https://www.sec.gov/edgar/search/#/entityName=${t==='ASML.AS'?'ASML':t}" target="_blank" rel="noopener">Relatórios na SEC</a></p>`}`;
  $('ficha').showModal();$('ficha').scrollTop=0;
 }
+function consenso(a){
+ const v=a.votos;
+ if(!Array.isArray(v)||v.length!==5||!v.every(n=>Number.isInteger(n)&&n>=0)||!v.some(Boolean))return 'Sem dados';
+ const maximo=Math.max(...v);
+ const lideres=['Compra forte','Compra','Manter','Venda','Venda forte'].filter((_,i)=>v[i]===maximo);
+ const total=v.reduce((s,n)=>s+n,0);
+ const votos=maximo+'/'+total;
+ return lideres.map(nome=>'<b>'+nome+'</b> · '+votos).join('<br>');
+}
 function mostrar(id){modo=id;$('q').value='';render()}
 function render(){
  const q=$('q').value.trim().toUpperCase();
@@ -397,7 +434,7 @@ function render(){
  modo==='watch'?watch.has(a.t):modo==='lista'?a.lista:modo==='todos'||(a.selecionada&&(modo==='sel'||modo===a.setor))).sort(comparar);
  $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compras fortes e lista',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length;
  $('det').innerHTML='';
- $('tab').innerHTML=l.length?'<table><thead><tr><th>☑<th>Pos. no setor<th>Ação<th>Setor<th>Decisão e prazo<th>Situação financeira<th>Pontos<th>Preço<th>Alvo<th>Potencial de lucro (%)<th>Formação<th>Tendência<th>G/R<th>No ano<th>Supera setor<th>Analistas</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${e(a.pos)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(a.nome)}${a.indice?'':' · fora do índice'}</small><td>${setoresPT[a.setor]}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${etiqueta(a)}<td>${e(a.pontos)}<td>${num(a.preco)} ${a.moeda}<small>${e(a.data)}</small><td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td>${pct(a.potencial)}<td>${padrao(a)}<td>${e(a.tendencia)}<td>${num(a.rr)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}<td>${a.media?num(a.media)+' ('+e(a.n)+')':'—'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
+ $('tab').innerHTML=l.length?'<table><thead><tr><th>☑<th>Pos. no setor<th>Ação<th>Setor<th>Decisão e prazo<th>Situação financeira<th>Pontos<th>Preço<th>Alvo<th>Potencial de lucro (%)<th>Formação<th>Tendência<th>G/R<th>No ano<th>Supera setor<th>Analistas<br>Opinião mais votada</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${e(a.pos)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(a.nome)}${a.indice?'':' · fora do índice'}</small><td>${setoresPT[a.setor]}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${etiqueta(a)}<td>${e(a.pontos)}<td>${num(a.preco)} ${a.moeda}<small>${e(a.data)}</small><td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td>${pct(a.potencial)}<td>${padrao(a)}<td>${e(a.tendencia)}<td>${num(a.rr)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}<td>${consenso(a)}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
  if(modo==='watch'&&!q){
   for(const t of watch)if(!D.acoes.some(a=>a.t===t)){
    const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>marcar(t,false);$('tab').appendChild(b)
@@ -462,6 +499,7 @@ function detalhe(t){
  <div id=indicGraf></div><p>Passa o cursor ou toca no gráfico para consultar uma sessão. A formação a roxo usa máximos e mínimos das últimas 120 sessões. O período escolhido altera apenas a janela de visualização.</p>
  <table><thead><tr><th>Indicador<th>Última sessão<th>Sinal</tr></thead><tbody>${a.ind.map(i=>`<tr><td>${i[0]}<td>${i[1]}<td class=${i[2]<0?'n':'p'}>${i[2]>0?'Favorável':i[2]<0?'Desfavorável':'Neutro'}</tr>`).join('')}</tbody></table>
  ${D.demo?'':'<p><a target=_blank rel=noopener href="https://finance.yahoo.com/quote/'+encodeURIComponent(t)+'/analysis/">Consultar analistas</a></p>'}`);
+ box.insertAdjacentHTML('beforeend','<h3>Analistas · período atual</h3><p>'+consenso(a)+'</p>');
  $('sair').onclick=()=>{box.innerHTML='';$('tit').scrollIntoView()};
  $('abrirFin').onclick=()=>ficha(a);
  if(a.graf){
