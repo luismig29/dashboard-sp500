@@ -756,7 +756,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 .conta{display:flex;gap:8px 20px;flex-wrap:wrap;margin:10px 0;padding:8px;background:#ffffffca}
 .filtros{padding:8px 10px;border:1px solid #d2e1e7;border-radius:8px;background:white}
 
-#tab{overflow:auto;max-height:76vh;margin:10px 0;border-radius:10px;border:1px solid #cddce3}
+#tab{overflow:visible;max-height:none;margin:10px 0;border-radius:10px;border:1px solid #cddce3}
 #tab table{font-size:15px;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
 #tab td,#tab th{padding:10px 8px;line-height:1.3}
 #tab th,#tab button.ordenar,#tab .saude,#tab .apoio{font-size:14px}
@@ -781,6 +781,36 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 #dados{line-height:1.65;margin:10px 0}
 #dados summary{font-weight:650}
 @media(max-width:600px){body{padding:6px}#tab td:nth-child(3),#tab th:nth-child(3){min-width:102px;max-width:115px}#tab .empresa{max-width:108px}}
+
+#tab th:nth-child(2) strong{display:block;font-weight:800;color:#b6fff0}
+@media(min-width:900px){
+ body{padding-inline:clamp(5px,.65vw,14px)}
+ #tab table{width:100%;table-layout:fixed;font-size:clamp(11px,.91vw,15px)}
+ #tab table tr>:is(td,th):nth-child(n){box-sizing:border-box;min-width:0;max-width:none;white-space:normal;overflow-wrap:anywhere;hyphens:auto;padding:7px clamp(2px,.21vw,5px);line-height:1.23}
+ #tab thead{position:sticky;top:0;z-index:4}
+ #tab table tr>:nth-child(3){position:static}
+ #tab td:nth-child(3){border-left-width:clamp(3px,.27vw,5px)}
+ #tab .empresa{max-width:100%;white-space:normal;overflow:visible}
+ #tab td:nth-child(3) b{font-size:1.12em}
+ #tab td:nth-child(5){font-size:1.2em}
+ #tab th,#tab button.ordenar,#tab .saude,#tab .apoio,#tab .mudanca{font-size:clamp(10px,.83vw,14px)}
+ #tab small,#tab .notaPt,#tab .analiseVotos{font-size:clamp(10px,.75vw,13px);line-height:1.2}
+ #tab .ordenar,#tab .prazo,#tab .cap,#tab .mudanca,#tab .saude,#tab .analiseVotos div{box-sizing:border-box;min-width:0;max-width:100%;padding-inline:1px;white-space:normal;overflow-wrap:anywhere;hyphens:auto}
+ #tab .ordenar{width:100%;text-align:center}
+ #tab th,#tab td{text-align:center}
+ #tab td:nth-child(3),#tab td:nth-child(7),#tab td:nth-child(14){text-align:left}
+ #tab .prazo{margin-inline:auto}
+ #tab input{margin:0;max-width:100%;width:clamp(13px,1vw,19px)}
+ #tab .analiseVotos{max-width:100%;justify-content:center;text-align:center}
+ #tab .analiseVotos svg{width:42%;height:auto}
+ #tab .empresa,#tab .cap,#tab td:nth-child(3) b{hyphens:none}
+}
+@media(min-width:900px) and (max-width:1540px){
+ #tab .analiseVotos{flex-direction:column;gap:1px}
+ #tab .analiseVotos svg{width:min(48px,100%)}
+ #tab .analiseVotos .apoio{display:inline;margin-right:3px}
+}
+@media(max-width:899px){#tab{overflow-x:auto;max-height:none}}
 </style>
 <h1>S&amp;P 500 e lista de acompanhamento</h1><p id=info></p><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><h2 style="margin:8px 0">Setores</h2><div class=g id=sec></div>
 <button id=watch></button><small id=memoria>Marca a caixa de uma ação para a guardar na Watch List neste navegador. A estrela identifica a lista fixa. Clica na ação para abrir o gráfico. Clica nas barras dos analistas ou no gráfico de preço para consultar a empresa, as notícias e os riscos.</small>
@@ -999,7 +1029,7 @@ function consenso(a){
 }
 const colunas=[
  // Identificação & Ranking
- ['pos','Pos. no setor','num'],['t','Ação','texto'],['setor','Setor','cat'],['capGrupo','Capitalização','cat'],
+ ['pos','# setor','num'],['t','Ação','texto'],['setor','Setor','cat'],['capGrupo','Capitalização','cat'],
  // Sinal & Horizonte
  ['decisao','Decisão','cat'],['prazo','Prazo','cat'],['pontos','Pontos','num'],['tendencia','Tendência','cat'],['formacao','Formação','cat'],
  // Preço, Alvo & Avaliação
@@ -1057,10 +1087,11 @@ function cabecalhos(){
  const botao=k=>{
   const i=criterios.findIndex(o=>o.k===k);
   const nome=config.get(k)[1];
+  if(k==='pos')return '<button type="button" class="ordenar" data-chave="pos" title="Ordenar por posição no setor"># setor <strong>Δ diário</strong></button>';
   const seta=i<0?'↕':(criterios[i].d===1?'↑':'↓')+(i+1);
   return `<button type="button" class="ordenar" data-chave="${k}" title="Ordenar por ${nome} · clicar de novo para inverter">${nome} <b>${seta}</b></button>`
  };
- return ['pos','t','decisao','pontos','tendencia','formacao','apoio','rr','potencial','capGrupo','preco','alvo','fin','avaliacao','atrPct','ajustado','vol20','ytd','supera'].map(k=>'<th>'+botao(k)+(k==='decisao'?'<br>'+botao('prazo'):k==='apoio'?'<small>Compra + Compra forte</small>':k==='vol20'?'<small>20 sessões</small>':k==='pos'?'<small>Δ diário</small>':'')+'</th>').join('')
+ return ['pos','t','decisao','pontos','tendencia','formacao','apoio','rr','potencial','capGrupo','preco','alvo','fin','avaliacao','atrPct','ajustado','vol20','ytd','supera'].map(k=>'<th>'+botao(k)+(k==='decisao'?'<br>'+botao('prazo'):k==='apoio'?'<small>Compra + Compra forte</small>':k==='vol20'?'<small>20 sessões</small>':'')+'</th>').join('')
 }
 function cumpre(a){
  return condicoes.every(({k,de,ate})=>{
@@ -1200,7 +1231,7 @@ function cobertura(l){
 }
 function render(){
  pintarCriterios();
- const lateral=$('tab').scrollLeft||0;
+
  const q=$('q').value.trim().toUpperCase();
  const emSetor=!!setoresPT[modo]&&!q;
  $('abrirSetor').hidden=!emSetor;
@@ -1224,13 +1255,13 @@ function render(){
  $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compra forte, compra e lista fixa',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length;
  if($('det').dataset)$('det').dataset.ativo='';
  $('det').innerHTML='';
- $('tab').innerHTML=l.length?'<table><thead><tr><th>☑</th>'+cabecalhos()+'</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):' · fora do índice'}</small><td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${pts(a.pontos)}${a.serie?'<small class="notaPt">Indic. '+pts(a.ind.reduce((n,i)=>n+i[2],0))+'</small>':''}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${e(a.formacao)} ${a.serie?'<small>'+pts(a.pontosFormacao)+' pts</small>':''}<td>${barras(a)}<small>${a.media!=null&&a.n?'Média '+num(a.media)+' · '+a.n+' opiniões':'Média ou nº indisponível'}</small><td>${num(a.rr)}<td>${pct(a.potencial)}<td class="campoCap">${capital(a)}<td>${num(a.preco)} ${a.moeda}<td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${liquidez(a)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
+ $('tab').innerHTML=l.length?'<table><colgroup><col style="width:2.000000%"><col style="width:4.000000%"><col style="width:8.095238%"><col style="width:5.619048%"><col style="width:3.619048%"><col style="width:5.047619%"><col style="width:6.190476%"><col style="width:7.428571%"><col style="width:3.523810%"><col style="width:4.857143%"><col style="width:5.047619%"><col style="width:4.476190%"><col style="width:4.476190%"><col style="width:6.857143%"><col style="width:6.095238%"><col style="width:4.000000%"><col style="width:4.380952%"><col style="width:5.619048%"><col style="width:4.476190%"><col style="width:4.190476%"></colgroup><thead><tr><th>☑</th>'+cabecalhos()+'</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):' · fora do índice'}</small><td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${prazo(a)}<td>${pts(a.pontos)}${a.serie?'<small class="notaPt">Indic. '+pts(a.ind.reduce((n,i)=>n+i[2],0))+'</small>':''}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${e(a.formacao)} ${a.serie?'<small>'+pts(a.pontosFormacao)+' pts</small>':''}<td>${barras(a)}<small>${a.media!=null&&a.n?'Média '+num(a.media)+' · '+a.n+' opiniões':'Média ou nº indisponível'}</small><td>${num(a.rr)}<td>${pct(a.potencial)}<td class="campoCap">${capital(a)}<td>${num(a.preco)} ${a.moeda}<td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${liquidez(a)}<td>${pc(a.ytd)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?'Marca uma ação em Todas as ações para a veres aqui.':'Sem resultados.';
  if(modo==='watch'&&!q){
   for(const t of watch)if(!D.acoes.some(a=>a.t===t)){
    const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>marcar(t,false);$('tab').appendChild(b)
   }
  }
- $('tab').scrollTop=0;$('tab').scrollLeft=lateral;
+
  for(const b of $('tab').querySelectorAll('button.ordenar'))b.onclick=()=>ordenarPor(b.dataset.chave);
  for(const r of $('tab').querySelectorAll('tbody tr')){
   const t=r.dataset.t, check=r.querySelector('input');
@@ -1382,7 +1413,7 @@ function detalhe(t){
  <table><thead><tr><th>Indicador<th>Última sessão<th>Sinal</tr></thead><tbody>${a.ind.map(i=>`<tr><td>${i[0]}<td>${i[1]}<td class=${i[2]<0?'n':'p'}>${i[2]>0?'Favorável':i[2]<0?'Desfavorável':'Neutro'}</tr>`).join('')}</tbody></table>
  ${D.demo?'':'<p><a target=_blank rel=noopener href="https://finance.yahoo.com/quote/'+encodeURIComponent(t)+'/analysis/">Consultar analistas</a></p>'}`);
  box.insertAdjacentHTML('beforeend','<h3>Recomendações dos analistas</h3>'+barras(a));
- $('sair').onclick=()=>{box.innerHTML='';$('tit').scrollIntoView()};
+ $('sair').onclick=()=>{box.innerHTML='';const linha=Array.from($('tab').querySelectorAll('tbody tr')).find(r=>r.dataset.t===t);(linha||$('tit')).scrollIntoView({block:'center'})};
  $('abrirFin').onclick=()=>ficha(a);
  for(const b of box.querySelectorAll('.analiseVotos'))b.onclick=()=>ficha(a);
  if(a.graf){
