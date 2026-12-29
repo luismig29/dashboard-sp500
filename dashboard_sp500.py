@@ -835,7 +835,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 #tab td:nth-child(18) .mudanca{font-size:clamp(10px,.77vw,14px);white-space:normal;background:transparent}
 </style>
 <h1>S&amp;P 500 e lista de acompanhamento</h1><p id=info></p><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><h2 style="margin:8px 0">Setores</h2><div class=g id=sec></div>
-<button id=watch></button><small id=memoria>Marca a caixa de uma ação para a guardar na Watch List neste navegador. A estrela identifica a lista fixa. Clica na ação para abrir o gráfico. Clica nas barras dos analistas ou no gráfico de preço para consultar a empresa, as notícias e os riscos.</small>
+<button id=watch></button><small id=memoria>As ações da lista fixa começam assinaladas na Watch List. Podes marcar ou desmarcar qualquer ação. As alterações ficam guardadas neste navegador. A estrela identifica a lista fixa. Clica na ação para abrir o gráfico. Clica nas barras dos analistas ou no gráfico de preço para consultar a empresa, as notícias e os riscos.</small>
 <dialog id=ficha><form method=dialog><button>Fechar ×</button></form><div id=corpo></div></dialog>
 <p><input id=q placeholder="Procurar símbolo ou empresa"></p>
 <details><summary>Como interpretar a ordem e o potencial de lucro</summary>
@@ -936,12 +936,20 @@ D.setores.forEach((s,i)=>{
    a.posCap=(seq.get(a.capGrupo)||0)+1;seq.set(a.capGrupo,a.posCap)
  }
 });
-const chave='sp500.watch.v1.'+(D.demo?'demo':'real');
-let watch=new Set();
+const ambienteWatch=D.demo?'demo':'real';
+const chave='sp500.watch.v2.'+ambienteWatch;
+const iniciais=lista.map(a=>a.t);
+let watch=new Set(iniciais);
 const avisoLocal=()=>{$('memoria').textContent='Armazenamento indisponível. As alterações só se mantêm enquanto esta página estiver aberta.'};
 try{
- const guardada=JSON.parse(localStorage.getItem(chave)||'[]');
- if(Array.isArray(guardada))watch=new Set(guardada.filter(t=>typeof t==='string'));
+ const atual=localStorage.getItem(chave);
+ const guardada=JSON.parse(atual??localStorage.getItem('sp500.watch.v1.'+ambienteWatch)??'[]');
+ if(Array.isArray(guardada)){
+  const validas=guardada.filter(t=>typeof t==='string'&&t.length);
+  // Importar uma única vez. Uma seleção vazia guardada também é válida.
+  watch=new Set(atual===null?[...iniciais,...validas]:validas);
+  if(atual===null)localStorage.setItem(chave,JSON.stringify([...watch]));
+ }
 }catch{avisoLocal()}
 function contador(){
  $('watch').innerHTML='<b>☑ Watch List · '+watch.size+'</b><br>Ver ações marcadas';
