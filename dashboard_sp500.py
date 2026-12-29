@@ -38,6 +38,149 @@ LISTA = {
     "IBM": ('International Business Machines', 'Information Technology'),
 }
 
+TEMAS_2027 = {
+    "NVDA": {
+        "areas": ["IA & Aceleradores de Computação", "Centros de Dados"],
+        "papel": "Crítica",
+        "nota": "Padrão dominante em GPUs e interconexões para treino e inferência de IA."
+    },
+    "TSM": {
+        "areas": ["Semicondutores Avançados", "IA & Aceleradores de Computação", "Centros de Dados"],
+        "papel": "Crítica",
+        "nota": "Maior fundição contratada global em nós avançados; gargalo estrutural de oferta."
+    },
+    "ASML.AS": {
+        "areas": ["Semicondutores Avançados", "Equipamento de Fabrico (EUV)"],
+        "papel": "Única",
+        "nota": "Fornecedora única de sistemas de litografia EUV comerciais para nós de ponta."
+    },
+    "SNDK": {
+        "areas": ["Memória & Armazenamento (NAND/SSD)", "Centros de Dados"],
+        "papel": "Relevante",
+        "nota": "Exposição a armazenamento flash para servidores e workloads de IA, com concorrência."
+    },
+    "AMAT": {
+        "areas": ["Semicondutores Avançados", "Equipamento de Fabrico (WFE)"],
+        "papel": "Crítica",
+        "nota": "Peça central em deposição, gravação e materiais para fabs avançadas."
+    },
+    "GOOGL": {
+        "areas": ["IA & Aceleradores de Computação", "Cloud & Infraestrutura Digital"],
+        "papel": "Relevante",
+        "nota": "Ecossistema vertical (modelos, TPUs, Cloud, pesquisa), mas com concorrência intensa."
+    },
+    "AMZN": {
+        "areas": ["Cloud & Infraestrutura Digital", "Centros de Dados", "Automação & Logística"],
+        "papel": "Crítica",
+        "nota": "Liderança em infraestrutura cloud (AWS) e logística automatizada de grande escala."
+    },
+    "SKHY": {
+        "areas": ["Memória & Armazenamento (HBM/DRAM)", "IA & Aceleradores de Computação"],
+        "papel": "Crítica",
+        "nota": "Fornecimento crítico de memória HBM para aceleradores de IA, junto a rivais de oligopólio."
+    },
+    "META": {
+        "areas": ["IA & Aceleradores de Computação", "Infraestrutura Social & Monetização"],
+        "papel": "Relevante",
+        "nota": "Forte capacidade de investimento em IA, sem exclusividade tecnológica na área."
+    },
+    "AVGO": {
+        "areas": ["IA & Aceleradores de Computação", "Redes de Alta Velocidade", "Software Empresarial"],
+        "papel": "Crítica",
+        "nota": "Referência em ASICs personalizados de IA, switching de rede e infraestrutura."
+    },
+    "PANW": {
+        "areas": ["Cibersegurança & Zero Trust", "Cloud & Infraestrutura Digital"],
+        "papel": "Relevante",
+        "nota": "Plataforma relevante de segurança em nuvem e rede, em mercado fragmentado e competitivo."
+    },
+    "TGT": {
+        "areas": ["Consumo & Retalho Omnicanal"],
+        "papel": "Participante",
+        "nota": "Exposição cíclica ao consumo; não é crítica para o avanço estrutural das áreas."
+    },
+    "MU": {
+        "areas": ["Memória & Armazenamento (HBM/DRAM)", "Centros de Dados"],
+        "papel": "Relevante",
+        "nota": "Um dos três grandes players globais de DRAM/NAND; relevância crescente em HBM."
+    },
+    "VRT": {
+        "areas": ["Energia & Refrigeração para Data Centers", "Centros de Dados"],
+        "papel": "Crítica",
+        "nota": "Componente crítico em gestão térmica e energia de alta densidade para clusters de IA."
+    },
+    "MRVL": {
+        "areas": ["Redes de Alta Velocidade", "IA & Aceleradores de Computação"],
+        "papel": "Relevante",
+        "nota": "Relevante em conectividade ótica/DSP e silício customizado para data centers."
+    },
+    "IREN": {
+        "areas": ["Energia & Refrigeração para Data Centers", "Computação AI / HPC"],
+        "papel": "Participante",
+        "nota": "Capacidade energética ligada a HPC/IA, mas sem posição única ou gargalo exclusivo."
+    },
+    "GLW": {
+        "areas": ["Redes de Alta Velocidade", "Centros de Dados", "Materiais Avançados"],
+        "papel": "Crítica",
+        "nota": "Fornecedor-chave de fibra ótica e interconexões de alta densidade para data centers."
+    },
+    "LITE": {
+        "areas": ["Redes de Alta Velocidade", "Fotónica & Ótica"],
+        "papel": "Relevante",
+        "nota": "Peça importante em lasers e ótica para centros de dados, com concorrência global."
+    },
+    "VST": {
+        "areas": ["Energia & Refrigeração para Data Centers", "Transição & Fiabilidade Elétrica"],
+        "papel": "Relevante",
+        "nota": "Geração elétrica relevante para carga base e contratos de data centers nos EUA."
+    },
+    "IONQ": {
+        "areas": ["Computação Quântica"],
+        "papel": "Participante",
+        "nota": "Aposta emergente em computação quântica de iões aprisionados; ainda sem monopólio."
+    },
+    "QBTS": {
+        "areas": ["Computação Quântica"],
+        "papel": "Participante",
+        "nota": "Abordagem de annealing quântico em nicho específico; sem posição crítica generalizada."
+    },
+    "RGTI": {
+        "areas": ["Computação Quântica"],
+        "papel": "Participante",
+        "nota": "Desenvolvedor de hardware quântico supercondutor em fase inicial/competitiva."
+    },
+    "PLTR": {
+        "areas": ["IA Aplicada & Software de Decisão", "Defesa & Dados Soberanos"],
+        "papel": "Relevante",
+        "nota": "Diferenciação em plataformas de dados e defesa, mas com alternativas de software."
+    },
+    "HOOD": {
+        "areas": ["Infraestrutura Financeira Digital"],
+        "papel": "Participante",
+        "nota": "Plataforma de corretagem e ativos digitais; sem exclusividade estrutural."
+    },
+    "LRCX": {
+        "areas": ["Semicondutores Avançados", "Equipamento de Fabrico (WFE)"],
+        "papel": "Crítica",
+        "nota": "Essencial em gravação (etch) e deposição para arquiteturas 3D NAND e lógica avançada."
+    },
+    "TER": {
+        "areas": ["Automação & Robótica Industrial", "Semicondutores Avançados"],
+        "papel": "Relevante",
+        "nota": "Relevante em testes automatizados de chips e robótica colaborativa."
+    },
+    "INTC": {
+        "areas": ["Semicondutores Avançados", "Computação Empresarial"],
+        "papel": "Participante",
+        "nota": "Tentativa de recuperação em foundry e x86; hoje não é gargalo único."
+    },
+    "IBM": {
+        "areas": ["Cloud & Infraestrutura Digital", "Computação Quântica", "IA Empresarial"],
+        "papel": "Relevante",
+        "nota": "Forte presença em mainframe/híbrido e investigação quântica, em ambiente competitivo."
+    },
+}
+
 AMPLIAR = "--sp1500" in sys.argv or os.getenv("SP1500")=="1"
 # Permite combinar índices via CLI: --indices sp500,ftse100,msci (ou SP1500 / env INDICES)
 INDICES_DISPONIVEIS = ("sp500", "sp400", "sp600", "ftse100", "msci")
@@ -417,6 +560,20 @@ def enriquecer(acoes):
     ordem = sorted(acoes, key=lambda a:(not a["lista"], -a.get("pontos",-99)))
     for a in ordem:
         a["negocio"]=NEGOCIOS.get(a["t"])
+        t_info = TEMAS_2027.get(a["t"])
+        if t_info:
+            a["temas2027"] = t_info
+        else:
+            setor_map = {
+                "Information Technology": (["IA & Software", "Semicondutores / Cloud"], "Participante", "Exposição setorial tecnológica; confirmar papel específico em 2027."),
+                "Health Care": (["Biotecnologia & Saúde Digital"], "Participante", "Exposição setorial de saúde; confirmar pipeline clínico."),
+                "Energy": (["Transição & Fiabilidade Elétrica"], "Participante", "Exposição energética; confirmar ativos críticos."),
+                "Utilities": (["Energia & Refrigeração para Data Centers", "Transição & Fiabilidade Elétrica"], "Participante", "Infraestrutura regulada de rede/geração."),
+                "Industrials": (["Automação & Robótica Industrial", "Infraestrutura"], "Participante", "Exposição industrial cíclica."),
+                "Financials": (["Infraestrutura Financeira Digital"], "Participante", "Serviços financeiros."),
+            }
+            areas, papel, nota = setor_map.get(a.get("setor",""), (["Desenvolvimento Setorial 2027"], "Participante", "Classificação genérica por setor."))
+            a["temas2027"] = {"areas": areas, "papel": papel, "nota": nota}
     limitar = Event()
     if DEMO:
         return perfis(ordem, limitar)
@@ -540,6 +697,11 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 .motivo.favoravel{background:#eef8f4;border-color:#00705e}
 .motivo.desfavoravel{background:#fff3f2;border-color:#bf3737}
 .motivo h3{margin:0;font-size:19px}.motivo p{margin:7px 0}
+.temas2027{margin:10px 0 14px;padding:12px 16px;border-radius:8px;background:#f2f7fa;border:1px solid #c9dce6}
+.temas2027 b{color:#113c58}.chips2027{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip2027{background:#dceef9;color:#123d5d;font-weight:600;font-size:12px;padding:3px 8px;border-radius:999px}
+.papel2027{display:inline-block;padding:2px 8px;border-radius:5px;font-weight:700;font-size:12px}
+.papel-unica{background:#e5dcff;color:#4a1d96}.papel-critica{background:#d9f5ec;color:#065f46}.papel-relevante{background:#fef3c7;color:#92400e}.papel-participante{background:#e5e7eb;color:#374151}
 .conta{display:flex;gap:8px 20px;flex-wrap:wrap;margin:10px 0;padding:8px;background:#ffffffca}
 .filtros{padding:8px 10px;border:1px solid #d2e1e7;border-radius:8px;background:white}
 </style>
@@ -986,6 +1148,14 @@ function prazo(a){
  const texto={'Ambos':'1 a 4 semanas e mais de 1 até 6 meses','Curto prazo':'1 a 4 semanas','Médio prazo':'Mais de 1 até 6 meses'}[a.prazo];
  return '<small class="prazo" title="'+texto+'">'+e(a.prazo)+'</small>'
 }
+function temas2027Bloco(a){
+ const tm=a.temas2027;
+ if(!tm||!Array.isArray(tm.areas)||!tm.areas.length)return '';
+ const papel=tm.papel||'Participante';
+ const cls=papel==='Única'?'papel-unica':papel==='Crítica'?'papel-critica':papel==='Relevante'?'papel-relevante':'papel-participante';
+ const abrangencia=tm.areas.length>1?'Múltiplas áreas ('+tm.areas.length+')':'1 área';
+ return `<div class="temas2027"><b>Áreas de desenvolvimento 2027</b> · ${e(abrangencia)} · <span class="papel2027 ${cls}">${e(papel)}</span><div class="chips2027">${tm.areas.map(x=>'<span class="chip2027">'+e(x)+'</span>').join('')}</div><small>${e(tm.nota||'')}</small></div>`;
+}
 function leituraTecnica(a){
  if(!a.serie)return '<div class="motivo">Ainda não há 210 sessões válidas para calcular a decisão técnica.</div>';
  const pts=a.pontos, sinais=a.ind.map(i=>i[2]), soma=sinais.reduce((x,y)=>x+y,0);
@@ -1092,6 +1262,7 @@ function detalhe(t){
  else box.insertAdjacentHTML('beforeend',`
  <p><b>Fecho ajustado · ${num(a.preco)} ${a.moeda}</b> ${prazo(a)}</p>
  ${leituraTecnica(a)}
+ ${temas2027Bloco(a)}
  <p id="prazos">${[3,6,12,24].map(m=>'<button data-m="'+m+'">'+m+' meses</button>').join('')}
  <label><input type=checkbox id=medias checked> Médias</label> <label><input type=checkbox id=linhas checked> Formação e níveis</label></p>
  <div id=leitura></div><div id=precoGraf></div>
