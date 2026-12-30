@@ -542,13 +542,13 @@ def externo15(empresa,t,integral=False):
     anterior=anterior15(t,integral)
     if anterior is not None:
         try:
-            fatia=empresa.history(period="3mo",auto_adjust=True,timeout=12,raise_errors=True)
+            fatia=empresa.history(period="3mo",auto_adjust=True,timeout=12)
             unido=unir15(anterior,fechar(fatia[["Close","High","Low","Volume"]],t))
             if unido is not None:
                 atomico(caminho15(t),gzip.compress(unido.to_csv().encode(),compresslevel=2))
                 return unido
         except Exception:pass
-    dados=empresa.history(**({"period":"max"} if integral else {"start":inicio15()}),interval="1d",auto_adjust=True,timeout=20,raise_errors=True)
+    dados=empresa.history(**({"period":"max"} if integral else {"start":inicio15()}),interval="1d",auto_adjust=True,timeout=20)
     dados=fechar(dados[["Close","High","Low","Volume"]],t)
     if dados is None:raise ValueError("Sem histórico disponível")
     try:
@@ -837,11 +837,11 @@ def selecionar_noticias(itens, agora):
         if len(saida)==3: break
     return saida
 
-def recolher_noticias(ordem, parar):
+def recolher_noticias(ordem, parar, limite=None):
     import yfinance as yf
     erros=0
     for a in ordem:
-        if parar.is_set(): break
+        if parar.is_set() or (limite is not None and limite.is_set()): break
         k="news:"+a["t"]
         salvo=ler25(k,1 if a["t"] in PRIORIDADE else 3)
         if salvo is not None:
@@ -890,7 +890,7 @@ def enriquecer(acoes):
         parar_noticias=Event()
         noticias=[a for a in ordem if a["t"] in PRIORIDADE or a.get("tecnica") in ("Compra forte","Venda")]
         noticias.sort(key=lambda a:a["t"] not in PRIORIDADE)
-        canais=[pool.submit(recolher_noticias,noticias[i::2],parar_noticias) for i in range(2)]
+        canais=[pool.submit(recolher_noticias,noticias[i::2],parar_noticias,limitar) for i in range(2)]
         resultados=list(pool.map(lambda lote: perfis(lote, limitar),
                                  [ordem[i::3] for i in range(3)]))
         for canal in canais: canal.result()
@@ -921,6 +921,7 @@ def positivo(x):
     return x if np.isfinite(x) and x>0 else None
 
 def obter_capital(i, empresa, moeda):
+    if not isinstance(i,dict): i={}
     moeda=str(i.get("currency") or moeda).strip()
     valor=positivo(i.get("marketCap"))
     if valor:
@@ -1020,7 +1021,7 @@ def perfis(acoes, limitar):
     import math
     if not DEMO:
         import yfinance as yf
-    limites = falhas_votos = 0
+    falhas_votos = 0
     for a in acoes:
         t = a["t"]
         i = {}
@@ -1039,35 +1040,38 @@ def perfis(acoes, limitar):
                     longBusinessSummary="Exemplo de demonstração. Os valores e a atividade apresentados são fictícios.",
                     recommendationMean=1.3+j*.4,numberOfAnalystOpinions=20,
                     targetMeanPrice=(a.get("preco") or 0)*1.15)
-        elif limites<3 and not limitar.is_set():
-            empresa = None
-            try:
-                empresa = yf.Ticker(t)
-                i=ler25("perfil:"+t,1)
-                if not i:
-                    i=empresa.info or {}
-                    if i:gravar25("perfil:"+t,i)
-                limites = 0
-            except Exception as exc:
-                print("Perfil indisponível:",t,type(exc).__name__,flush=True)
-                if "RateLimit" in type(exc).__name__ or "429" in str(exc):
-                    limites += 1
-                    if limites>=3: limitar.set()
-                    if limites<3: time.sleep(10*limites)
-        if not DEMO and falhas_votos<3:
-            if empresa is None: empresa=yf.Ticker(t)
-            try:
-                votos=ler25("votos:"+t,1)
-                if not votos:
+        else:
+            # A cache pode estar vazia, mesmo que a consulta seguinte falhe.
+            perfil=ler25("perfil:"+t,1)
+            i=perfil if isinstance(perfil,dict) else {}
+            votos=ler25("votos:"+t,1)
+            if not limitar.is_set():
+                try:
+                    empresa=yf.Ticker(t)
+                    if not i:
+                        perfil=empresa.info
+                        if isinstance(perfil,dict) and perfil:
+                            i=perfil
+                            gravar25("perfil:"+t,i)
+                except Exception as exc:
+                    print("Perfil indisponível:",t,type(exc).__name__,flush=True)
+                    empresa=None
+                    if "RateLimit" in type(exc).__name__ or "429" in str(exc):
+                        limitar.set()
+            if not votos and empresa is not None and not limitar.is_set() and falhas_votos<3:
+                try:
                     recs=empresa.get_recommendations()
                     votos=[contar_opinioes(recs),contar_opinioes(recs,"-1m")]
                     if votos[0]:gravar25("votos:"+t,votos)
+                    falhas_votos=0
+                except Exception as exc:
+                    falhas_votos+=1
+                    if "RateLimit" in type(exc).__name__ or "429" in str(exc):
+                        limitar.set()
+                    print("Distribuição indisponível:",t,type(exc).__name__,flush=True)
+            if isinstance(votos,list) and len(votos)==2:
                 a["votos"],a["anterior"]=votos
-                falhas_votos=0
-            except Exception as exc:
-                falhas_votos+=1
-                print("Distribuição indisponível:",t,type(exc).__name__,flush=True)
-        capital,a["capMoeda"],a["fonteCap"]=obter_capital(i,empresa if i and not a.get("capNasdaq") and not limites and not limitar.is_set() else None,a["moeda"])
+        capital,a["capMoeda"],a["fonteCap"]=obter_capital(i,empresa if i and not a.get("capNasdaq") and not limitar.is_set() else None,a["moeda"])
         if DEMO:
             k=sum(map(ord,t))
             a["fonteCap"]="Demonstração"
@@ -1091,7 +1095,7 @@ def perfis(acoes, limitar):
         for chave, campo in (("media","recommendationMean"),("n","numberOfAnalystOpinions"),("alvoA","targetMeanPrice")):
             x = i.get(campo)
             if isinstance(x,(float,int)) and math.isfinite(x) and x>0: a[chave]=x
-    return limites>=3 or falhas_votos>=3
+    return limitar.is_set() or falhas_votos>=3
 
 HTML = """<!doctype html><html lang=pt><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Análise de ações · Mercados globais</title>
 <style>body{font:14px system-ui;margin:0;padding:16px;background:#f4f7f8;color:#112c43}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
@@ -1508,7 +1512,7 @@ function qualidade14(){
  $('qConteudo').innerHTML='<div class="grid14">'+metricas.map(([k,n])=>'<div><small>'+k+'</small><strong>'+n.toLocaleString('pt-PT')+'</strong></div>').join('')+'</div><p>Os sinais exigem pelo menos 210 sessões e indicadores válidos. As cotações em cache ou anteriores à referência da mesma bolsa ficam fora dos sinais e alertas. Um feriado local pode afetar a comparação. As contagens excluem pesquisas externas.</p>'+
  pend.map(a=>'<div><b>'+e(a.t)+'</b> · '+e(a.data)+' · '+e(a.problema||a.alertaFX)+'</div>').join('')+
  (D.avisos||[]).map(s=>'<p>'+e(s)+'</p>').join('')+
- '<small>Versão 26 · As estatísticas históricas são fixas. O arquivo local regista cada execução bem-sucedida.</small>';
+ '<small>Versão 26.1 · As estatísticas históricas são fixas. O arquivo local regista cada execução bem-sucedida.</small>';
 }
 qualidade14();
 
@@ -2916,7 +2920,7 @@ def carregar_indices25():
     def obter(t):
         for tentativa in range(1,4):
             try:
-                z=yf.Ticker(t).history(period="5y",auto_adjust=False,timeout=30,raise_errors=True)["Close"]
+                z=yf.Ticker(t).history(period="5y",auto_adjust=False,timeout=30)["Close"]
                 z=fechar_indice25(z)
                 if len(z)<201:raise ValueError("histórico insuficiente")
                 return z
@@ -3160,6 +3164,7 @@ def main():
     passo25=etapa25("Cálculo técnico",passo25)
     if enriquecer(acoes+pendentes):
         avisos.append("O fornecedor limitou as consultas financeiras. Alguns perfis ficaram incompletos.")
+    print("Perfis com votos disponíveis:",sum(bool(a.get("votos")) for a in acoes+pendentes),"de",len(acoes+pendentes),flush=True)
     for a in acoes+pendentes:
         valor=a.pop("capLocal",None)
         moeda=a.pop("capMoeda",None)
