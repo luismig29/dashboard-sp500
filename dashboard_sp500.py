@@ -1448,7 +1448,54 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <button id=abrirSetor hidden></button><button id=limpar>Limpar filtros</button><small id=cobertura></small></div>
 <div class="controlo"><button id="exportar" disabled>Exportar CSV</button><div id=prioridades></div><button id=resetOrdem>Ordem inicial</button><details><summary>Filtrar colunas</summary>
 <select id=campoFiltro aria-label="Escolher coluna"></select> <span id=valoresFiltro></span> <small id=erroFiltro class=n></small></details></div>
-<div id=ativos></div><div id=painel26><div id=contas26 aria-label="Decisões nos resultados filtrados"></div><div class=opcoes26><button id=res26>Resumo</button><button id=tudo26>Completa</button></div></div>
+<style>
+#modo66,#faixa66 button,#tab .pick66,#duelo66 button{font:600 13px system-ui;background:#fff;color:#17445a;border:1px solid #b6ccd3;padding:6px 10px;margin:0;border-radius:7px}
+#modo66,#faixa66 #ver66,#tab .pick66[aria-pressed=true],#duelo66 button[aria-pressed=true]{background:#07675f;color:white}
+#faixa66:not([hidden]),#top66,#ctrl66,#pares66{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+#faixa66{position:sticky;top:0;z-index:9;background:#e3f4ef;padding:9px;border:1px solid #a2ccc4;border-radius:9px}
+#faixa66 button:disabled,#tab .pick66:disabled{opacity:.48;cursor:default}
+#tab .pick66{margin-top:4px;display:block;font-size:11px;padding:4px 5px}
+#duelo66{color:#153449;width:min(910px,95vw);box-sizing:border-box;padding:0;border:0;border-radius:14px;max-height:92vh;box-shadow:0 14px 50px #14263344}
+#duelo66::backdrop{background:#0a203c99}
+#top66{justify-content:space-between;position:sticky;top:0;background:#12384c;color:white;padding:12px 16px;z-index:2}
+#duelo66 h2{font-size:19px;margin:0;color:white}
+#duelo66 h3{margin:16px 0 7px;font-size:16px}
+#miolo66{padding:0 18px 18px}
+#duelo66 p{line-height:1.45;margin:7px 0}
+#texto66{background:#e9f6f3;border-left:4px solid #00756e;padding:10px 14px;margin:12px 0}
+#texto66 strong{font-size:17px}
+#duelo66 table{table-layout:fixed;font-size:14px}
+#duelo66 tr{cursor:default}
+#duelo66 tr>*{padding:8px;min-width:0;overflow-wrap:anywhere;text-align:right;font-variant-numeric:tabular-nums;white-space:normal}
+#duelo66 tr>:first-child{text-align:left;width:37%}
+#duelo66 th{font-size:14px;background:#153d52;color:white;position:static}
+#duelo66 tr:nth-child(even){background:#f3f7f9}
+#duelo66 .bom66{background:#d8f4e8;color:#006047;font-weight:700}
+#duelo66 details{margin:10px 0;font-size:13px}
+#duelo66 summary{cursor:pointer;color:#00665f}
+#ctrl66 label{margin-left:auto;display:flex;align-items:center;gap:6px}
+#graf66 svg{display:block;width:100%;touch-action:pan-y}
+#leg66{display:flex;flex-wrap:wrap;gap:12px;font-weight:650;margin-top:8px}
+#duelo66 small{line-height:1.45}
+@media(max-width:600px){#miolo66{padding:0 9px 10px}#duelo66 tr>*{padding:6px 4px;font-size:12px}#duelo66 h2{font-size:16px}#ctrl66 button{padding:5px 7px}#duelo66 tr>:first-child{width:32%}}
+</style>
+<div id="faixa66" hidden><b id="quant66"></b><div id="pares66"></div><button id="ver66" disabled>Ver comparação</button><button id="sair66">Cancelar</button></div>
+<dialog id="duelo66" aria-labelledby="titulo66">
+<div id="top66"><h2 id="titulo66"></h2><button id="fecha66">Fechar ×</button></div>
+<div id="miolo66">
+<p id="info66"></p><div id="texto66"></div>
+<details><summary>Como se determina a vantagem</summary>
+<p>Cada indicador comparável conta uma vez. A leitura global compara análise técnica, solidez financeira, percentagem de Compra e Compra forte, ganho/risco e menor ATR relativo. São necessários quatro critérios e uma vantagem de pelo menos dois. As pontuações financeiras estimadas aparecem com * e ficam fora da votação. Fechos em datas diferentes impedem a conclusão.</p>
+<p>Para 1–3 meses comparam-se análise técnica e retornos a 1 e 3 meses. Para 3–12 meses comparam-se retornos a 6 e 12 meses e apoio dos analistas. Cada prazo exige os três dados e pelo menos duas vantagens. O longo prazo exige análise adicional. São regras descritivas, sem validação preditiva. O preço alvo técnico privilegia a projeção mais alta. A decisão e os pontos da tabela mantêm-se.</p>
+</details>
+<h3>Evolução comparada · base 100</h3>
+<div id="ctrl66"><label><input type="checkbox" id="ref66">S&amp;P 500 (SPY)</label></div>
+<div id="graf66"></div>
+<h3>Indicadores lado a lado</h3>
+<small>O verde assinala o valor mais favorável em cada linha. O traço indica dados indisponíveis.</small>
+<div id="linhas66"></div>
+</div></dialog>
+<div id=ativos></div><div id=painel26><div id=contas26 aria-label="Decisões nos resultados filtrados"></div><div class=opcoes26><button id="modo66" aria-pressed="false">Comparar ações</button><button id=res26>Resumo</button><button id=tudo26>Completa</button></div></div>
 <div id=mobile26><select id=ord26 aria-label="Ordenar por"></select><button id=inv26></button><label>Retorno <select id=prazo26></select></label></div>
 <div id=antes26 class=navega26></div><div id=tab></div><div id=depois26 class=navega26></div><div id=det></div><dialog id="comparar27"><form method=dialog><button style="float:right">Fechar ×</button></form><div id=opcoes27></div></dialog>
 <script>const D=__RESUMO__;const $=i=>document.getElementById(i),e=x=>String(x??'—').replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),pc=x=>x==null?'—':`<span class=${x>=0?'p':'n'}>${x.toFixed(1)}%</span>`;
@@ -1616,7 +1663,7 @@ function qualidade14(){
  $('qConteudo').innerHTML='<div class="grid14">'+metricas.map(([k,n])=>'<div><small>'+k+'</small><strong>'+n.toLocaleString('pt-PT')+'</strong></div>').join('')+'</div><p>Os sinais exigem pelo menos 210 sessões e indicadores válidos. As cotações em cache ou anteriores à referência da mesma bolsa ficam fora dos sinais e alertas. Um feriado local pode afetar a comparação. As contagens excluem pesquisas externas.</p>'+
  pend.map(a=>'<div><b>'+e(a.t)+'</b> · '+e(a.data)+' · '+e(a.problema||a.alertaFX)+'</div>').join('')+
  (D.avisos||[]).map(s=>'<p>'+e(s)+'</p>').join('')+
- '<small>Versão 26.5 · As estatísticas históricas são fixas. O arquivo local regista cada execução bem-sucedida.</small>';
+ '<small>Versão 26.6 · As estatísticas históricas são fixas. O arquivo local regista cada execução bem-sucedida.</small>';
 }
 qualidade14();
 
@@ -2251,8 +2298,10 @@ function render(pagina=0){
  for(const r of $('tab').querySelectorAll('tbody tr')){
   if(simples26)for(const [i,nome] of [[4,'Análise técnica /9'],[5,'Solidez financeira /9'],[7,'Analistas · Compra forte + Compra'],[8,'Ganho/risco'],[9,'Dimensão'],[10,'Máx. 52 semanas'],[11,'Preço'],[12,'Rentabilidade · '+prazos15[periodo15]],[13,'Preço alvo'],[14,'Potencial de lucro']])r.cells[i].dataset.label=nome;
   const t=r.dataset.t, check=r.querySelector('input');
+  marcar66(r,t);
   check.onchange=()=>marcar(t,check.checked);
   r.onclick=ev=>{
+   if(ev.target.closest('.pick66'))return;
    if(ev.target.closest('td')===check.parentElement)return;
    if(ev.target.closest('.mais27'))return comparar27(D.acoes.find(a=>a.t===t));
    if(ev.target.closest('.abrir15'))return abrir15(D.acoes.find(a=>a.t===t));
@@ -2792,6 +2841,181 @@ function abrirAvisos(){
  }
  $('avisosWatch').showModal()
 }
+let ativa66=false,escolha66=[],prazo66=3,token66=0;
+function marcar66(r,t){
+ if(!ativa66)return;
+ const b=document.createElement('button');
+ b.className='pick66';b.dataset.pick=t;
+ b.onclick=ev=>{
+  ev.stopPropagation();
+  if(escolha66.includes(t))escolha66=escolha66.filter(x=>x!==t);
+  else if(escolha66.length<2)escolha66.push(t);
+  painel66()
+ };
+ r.cells[2].append(b);pintar66(b)
+}
+function pintar66(b){
+ const t=b.dataset.pick,ativo=escolha66.includes(t);
+ b.setAttribute('aria-pressed',String(ativo));b.disabled=!ativo&&escolha66.length===2;
+ b.textContent=ativo?'✓ Retirar':'+ Escolher';b.setAttribute('aria-label',b.textContent+' '+t)
+}
+function painel66(){
+ $('quant66').textContent='Escolhe duas ações · '+escolha66.length+'/2';
+ $('ver66').disabled=escolha66.length!==2;
+ $('pares66').replaceChildren();
+ for(const t of escolha66){
+  const b=document.createElement('button');b.textContent=t+' ×';
+  b.onclick=()=>{escolha66=escolha66.filter(x=>x!==t);painel66()};$('pares66').append(b)
+ }
+ $('tab').querySelectorAll('.pick66').forEach(pintar66)
+}
+$('modo66').onclick=()=>{
+ ativa66=!ativa66;escolha66=[];$('faixa66').hidden=!ativa66;
+ $('modo66').setAttribute('aria-pressed',String(ativa66));$('modo66').textContent=ativa66?'Terminar comparação':'Comparar ações';
+ if(ativa66)$('tab').querySelectorAll('tbody tr').forEach(r=>marcar66(r,r.dataset.t));
+ else $('tab').querySelectorAll('.pick66').forEach(b=>b.remove());
+ painel66()
+};
+$('sair66').onclick=()=>$('modo66').click();
+$('fecha66').onclick=()=>$('duelo66').close();
+$('duelo66').onclose=()=>{token66++};
+const par66=()=>escolha66.map(t=>D.acoes.find(a=>a.t===t));
+function resumo66(par){
+ const nomes=par.map(a=>e(a.t)),mesma=!!par[0].data&&par[0].data===par[1].data&&par.every(a=>a.serie);
+ const vs={},linhas=[];
+ const pt=x=>num(x)+'%',delta=x=>(x>0?'+':'')+pt(x);
+ function linha(id,nome,ler,fmt=num,sentido=1,ok=true){
+  const v=par.map(ler),validos=mesma&&ok&&sentido&&v.every(Number.isFinite);
+  const win=validos?Math.sign((Math.round(v[0]*100)-Math.round(v[1]*100))*sentido):null;
+  const txt=v.map((x,i)=>x==null?'—':fmt(x,par[i]));
+  vs[id]={win,nome,txt};
+  linhas.push('<tr><td>'+nome+'</td>'+txt.map((x,i)=>'<td'+(win===(i?-1:1)?' class="bom66"':'')+'>'+x+'</td>').join('')+'</tr>')
+ }
+ const moeda=(x,a)=>num(x)+' '+e(a.moeda);
+ linha('dec','Decisão',a=>a.decisao,e,0);
+ linha('tec','Análise técnica',estadoAcao,x=>x+'/9');
+ linha('sol','Solidez financeira',a=>a.fscore,(x,a)=>String(x).replace('.',',')+'/9'+(a.piotro?.n===9?'':'*'),1,par.every(a=>a.piotro?.n===9));
+ linha('apo','Analistas favoráveis',a=>a.apoio==null?null:100*a.apoio,(x,a)=>pt(x)+' · '+(a.votos[0]+a.votos[1])+'/'+a.votos.reduce((p,q)=>p+q,0));
+ linha('pre','Preço',a=>a.preco,moeda,0);
+ linha('alv','Alvo técnico',a=>a.alvo,(x,a)=>moeda(x,a)+'<small>'+e(a.origem)+'</small>',0);
+ linha('pot','Potencial técnico',a=>a.potencial,delta);
+ linha('cons','Alvo dos analistas',a=>a.alvoA,moeda,0);
+ linha('up','Potencial dos analistas',a=>a.upsideAnalistas,delta);
+ linha('gr','Ganho/risco',a=>a.rr);
+ linha('atr','ATR 14 relativo',a=>a.atrPct,pt,-1);
+ for(const k of ['m1','m3','m6','a1','a3','a5'])linha(k,'Retorno a '+prazos15[k],a=>valor15(a,k),delta);
+ linha('fr','Força relativa 3M',a=>a.fr3,x=>num(x)+' p.p.');
+ linha('max','Distância ao máximo 52S',a=>a.dist52,pt,0);
+ $('linhas66').innerHTML='<table><thead><tr><th>Indicador</th>'+nomes.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+linhas.join('')+'</tbody></table>';
+ function resultado(keys,min,dif){
+  const votos=keys.map(k=>vs[k].win).filter(Number.isFinite),saldo=votos.reduce((x,y)=>x+y,0);
+  if(!mesma||votos.length<min)return 'Inconclusivo';
+  if(!saldo)return 'Empate';
+  if(Math.abs(saldo)<dif||votos.filter(x=>x===Math.sign(saldo)).length<2)return 'Sem vantagem clara';
+  return 'Vantagem de '+nomes[saldo>0?0:1]
+ }
+ const keys=['tec','sol','apo','gr','atr'];
+ const lista=arr=>arr.length<2?arr.join(''):arr.slice(0,-1).join(', ')+' e '+arr.at(-1);
+ const termos={tec:'melhor pontuação técnica',sol:'maior solidez financeira',apo:'maior percentagem de recomendações de compra',gr:'rácio ganho/risco superior',atr:'menor oscilação relativa pelo ATR'};
+ function horizonte(ks){
+  const res=resultado(ks,3,1);
+  if(!res.startsWith('Vantagem'))return res;
+  const lado=ks.reduce((n,k)=>n+vs[k].win,0)>0?1:-1;
+  return res+' · '+lista(ks.filter(k=>vs[k].win===lado).map(k=>vs[k].nome.toLowerCase()))
+ }
+ const razoes=nomes.map((t,i)=>{
+  const melhores=keys.filter(k=>vs[k].win===(i?-1:1)).map(k=>termos[k]+' ('+vs[k].txt[i]+')');
+  return melhores.length?'<p><b>'+t+'</b> apresenta '+lista(melhores)+'.</p>':''
+ }).join('');
+ const extra=['pot','up'].map(k=>{const w=vs[k].win;if(!w)return '';
+ const j=w===1?0:1;return '<p>'+vs[k].nome+' mais elevado em <b>'+nomes[j]+'</b> ('+vs[k].txt[j]+' contra '+vs[k].txt[1-j]+').</p>'}).join('');
+ const missing=keys.filter(k=>vs[k].win==null).map(k=>vs[k].nome.toLowerCase());
+ $('texto66').innerHTML='<strong>'+resultado(keys,4,2)+'</strong>'+
+ (mesma?razoes+extra:'<p>A comparação exige sinais válidos e a mesma data de fecho para as duas ações.</p>')+
+ (missing.length?'<small>Fora da conclusão por dados incompletos ou estimados · '+lista(missing)+'.</small>':'')+
+ '<p><b>1–3 meses</b> · '+horizonte(['tec','m1','m3'])+'<br><b>3–12 meses</b> · '+horizonte(['m6','a1','apo'])+'<br><b>Mais de 12 meses</b> · Inconclusivo. É necessário analisar também lucros, dívida e avaliação ao longo de vários anos.</p>'+
+ '<small>O ATR mede a amplitude das oscilações. Um alvo superior não garante maior retorno. A comparação não constitui uma recomendação de compra.</small>';
+ $('info66').textContent=(D.demo?'Demonstração com dados fictícios · ':'')+par.map(a=>a.nome+' ('+a.t+', '+(a.data||'sem data')+')').join(' · ')
+}
+const memo66=new WeakMap();
+async function serie66(a,m){
+ if(!a.serie)throw Error('Sem série válida para '+a.t);
+ let c=memo66.get(a);
+ if(!c){
+  c={...a};memo66.set(a,c)
+ }
+ if(!Array.isArray(c.graf)){
+  if(a.ficheiro25){
+   if(!c.fetch66)c.fetch66=ficheiro25(a.ficheiro25).finally(()=>delete c.fetch66);
+   const raw=await c.fetch66;
+   if(raw[0].at(-1)!==a.data)throw Error('Sessões incompatíveis');
+   c.curto25=raw;prepararGrafico(c,...raw)
+  }else historico(c)
+ }
+ if(!Array.isArray(c.graf))throw Error('Histórico indisponível');
+ if((!m||m>24)&&(c.ficheiro25||c.limitado25)){
+  try{await ampliar25(c,m)}catch{c.parcial66=true}
+ }
+ return {dados:new Map(c.graf[0].map((d,i)=>[d,c.graf[1][i]])),parcial:c.parcial66&&!c.completo25&&(!m||m>24)}
+}
+let spyDados66;
+async function grafico66(){
+ const id=++token66,par=par66(),m=prazo66,box=$('graf66'),ref=$('ref66').checked;
+ box.textContent='A carregar as séries…';
+ $('ctrl66').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.m===m)));
+ try{
+ const series=await Promise.all(par.map(a=>serie66(a,m)));
+ const nomes=par.map(a=>a.t),cores=['#007469','#8240a5','#586d88'];
+ let notas=[];
+ if(ref){
+  try{
+   if(!spyDados66)spyDados66=new Map(D.spy66?await ficheiro25(D.spy66):JSON.parse($('spy66').textContent));
+   if(spyDados66.size){series.push({dados:spyDados66});nomes.push('SPY')}else throw Error()
+  }catch{notas.push('SPY indisponível.')}
+ }
+ if(id!==token66)return;
+ const ds=[...series[0].dados.keys()].filter(d=>series.every(s=>s.dados.get(d)>0));
+ if(ds.length<2)throw Error();
+ const fim=ds.at(-1),dt=new Date(fim+'T00:00:00Z'),dia=dt.getUTCDate();
+ dt.setUTCDate(1);dt.setUTCMonth(dt.getUTCMonth()-m);dt.setUTCDate(Math.min(dia,new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+1,0)).getUTCDate()));
+ const base=dt.toISOString().slice(0,10);
+ if(m&&ds[0]>base)notas.push('Histórico comum mais curto do que o período pedido.');
+ const datas=m?ds.slice(Math.max(0,ds.findLastIndex(d=>d<=base))):ds;
+ if(datas.length<2)throw Error();
+ const vals=series.map(s=>datas.map(d=>100*s.dados.get(d)/s.dados.get(datas[0])));
+ if(series.some(s=>s.parcial))notas.push('Usou-se o histórico local disponível.');
+ const w=box.clientWidth<550?380:820,h=215,n=datas.length;
+ let lo=100,hi=100;
+ for(const v of vals)for(const x of v){lo=Math.min(lo,x);hi=Math.max(hi,x)}
+ const passo=Math.max(1,(hi-lo)/4),x=i=>55+(w-68)*i/(n-1),y=z=>180-162*(z-lo)/(4*passo);
+ let svg='';
+ for(let i=0;i<=4;i++){
+  const v=lo+passo*i;
+  svg+='<path stroke="#d4e2ea" d="M55 '+y(v)+'H'+(w-13)+'"/><text x="50" y="'+(y(v)+4)+'" text-anchor="end">'+v.toLocaleString('pt-PT',{maximumFractionDigits:1})+'</text>'
+ }
+ svg+='<path stroke="#738a9a" stroke-dasharray="4 4" d="M55 '+y(100)+'H'+(w-13)+'"/>';
+ vals.forEach((v,j)=>{svg+='<polyline fill="none" stroke="'+cores[j]+'" stroke-width="2" points="'+v.map((p,i)=>x(i).toFixed(2)+','+y(p).toFixed(2)).join(' ')+'"/>'});
+ const date=d=>d.split('-').reverse().join('/');
+ svg+='<text x="55" y="205">'+date(datas[0])+'</text><text text-anchor="end" x="'+(w-13)+'" y="205">'+date(fim)+'</text><path id="cursor66" stroke="#a7b2bf"/>';
+ box.innerHTML='<div id="leg66"></div><svg role="img" aria-label="Evolução em base 100" viewBox="0 0 '+w+' '+h+'" font-size="12" fill="#344e61">'+svg+'</svg><small>'+n+' sessões comuns · Fechos ajustados nas moedas locais, sem conversão cambial. '+notas.join(' ')+'</small>';
+ function ler(i){
+  $('cursor66').setAttribute('d','M'+x(i)+' 14V180');
+  $('leg66').innerHTML=date(datas[i])+vals.map((v,j)=>'<span style="color:'+cores[j]+'">'+e(nomes[j])+' '+num(v[i])+' ('+(v[i]>=100?'+':'')+num(v[i]-100)+'%)</span>').join('')
+ }
+ const el=box.querySelector('svg');el.onpointermove=ev=>{const r=el.getBoundingClientRect();ler(Math.max(0,Math.min(n-1,Math.round(((ev.clientX-r.left)*w/r.width-55)/(w-68)*(n-1)))))};
+ el.onpointerleave=()=>ler(n-1);ler(n-1)
+ }catch{if(id===token66)box.textContent='Sem histórico comum suficiente. Seleciona outro período ou tenta novamente.'}
+}
+for(const [m,k] of [[1,'1M'],[3,'3M'],[6,'6M'],[12,'1A'],[36,'3A'],[60,'5A'],[0,'Máx.']]){
+ const b=document.createElement('button');b.textContent=k;b.dataset.m=m;b.onclick=()=>{prazo66=m;grafico66()};$('ctrl66').insertBefore(b,$('ref66').parentElement)
+}
+$('ref66').onchange=grafico66;
+$('ver66').onclick=()=>{
+ const par=par66();if(par.length!==2||par.some(a=>!a))return;
+ $('titulo66').textContent=escolha66.join('  ×  ');resumo66(par);
+ $('duelo66').showModal();$('duelo66').scrollTop=0;grafico66()
+};
+
 $('sino').onclick=abrirAvisos;
 $('avisosWatch').onclose=()=>{$('listaAvisos').textContent=''};
 atualizarAvisos();
@@ -3390,6 +3614,13 @@ def main():
         cal=calendarios.setdefault(tuple(datas),len(calendarios))
         a["graf"]=len(blocos)+1
         blocos.append(f'<script type="application/json" id="graf-{a["graf"]}">'+serializar([cal,*valores])+'</script>')
+    if ref15 is not None:
+        pares66=[[str(data.date()),round(float(preco),6)] for data,preco in ref15.items() if np.isfinite(preco) and preco>0]
+        if separado:
+            (RAIZ/"historicos/spy66.json").write_text(serializar(pares66),encoding="utf8")
+            dados["spy66"]="historicos/spy66.json?v="+str(dados["recolha"])
+        else:
+            blocos.append('<script type="application/json" id="spy66">'+serializar(pares66)+'</script>')
     dados["calendarios"]=list(calendarios)
     resumo={k:v for k,v in dados.items() if k not in ("calendarios","acoes")}
     pagina=HTML.replace("__RESUMO__",serializar(resumo)).replace("__DADOS__",serializar(dict(acoes=dados["acoes"],calendarios=dados["calendarios"],sessao=sessao,dataAnterior=dataAnterior,rankingAnterior=rankingAnterior)))
