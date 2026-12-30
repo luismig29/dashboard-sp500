@@ -560,8 +560,27 @@ def externo15(empresa,t,integral=False):
 
 
 ATUALIZACAO15=set()
+PICOS69={}
+def pico69(d):
+    if d is None or d.empty:return None
+    data=d.High.idxmax()
+    return [float(d.at[data,"High"]),str(data.date())]
+
+def topo69(d,t):
+    if d is None or d.empty:return None
+    if DEMO:
+        c=serie15(d,t)
+        return [float(c.max())*1.01,str(c.idxmax().date())]
+    if t in CACHE and not caminho15(t).with_suffix(".max20").exists():return None
+    return PICOS69.get(t) or (pico69(d) if t in PRIORIDADE else None)
+
 def cotacoes(ticks):
     ATUALIZACAO15.clear()
+    PICOS69.clear()
+    arquivo69=LOCAL/"picos69.json"
+    try:antigos69=json.loads(arquivo69.read_text())
+    except (ValueError,OSError):antigos69={}
+    inicio69=inicio15()
     if DEMO:
         r = np.random.default_rng(1); idx = pd.bdate_range(end="2026-12-28", periods=320); out = {}
         for t in ticks:
@@ -581,7 +600,7 @@ def cotacoes(ticks):
                 obter([t for t in lote if t not in PRIORIDADE])
                 return
         try:
-            dados = yf.download(lote, **({"period":"3mo"} if curto else {"period":"max"} if lote[0] in PRIORIDADE else {"start":inicio15()}), auto_adjust=True, group_by="ticker",
+            dados = yf.download(lote, period="3mo" if curto else "max", auto_adjust=True, group_by="ticker",
                                 threads=False, progress=False, timeout=15)
         except Exception as exc:
             print(f"Erro na recolha de {len(lote)} símbolo(s): {exc}", flush=True)
@@ -606,11 +625,20 @@ def cotacoes(ticks):
                     df=unir15(guardados[t],fechar(df,t))
                     if df is None:continue
                     ATUALIZACAO15.add(t)
-                out[t] = df
+                completo69=fechar(df.copy(),t)
+                if completo69 is None or completo69.empty:continue
+                pico=pico69(completo69)
+                if curto:
+                    anterior69=antigos69[t]
+                    if anterior69[2]!=str(guardados[t].index[-1].date()):continue
+                    if anterior69[0]>pico[0]:pico=anterior69[:2]
+                PICOS69[t]=pico
+                antigos69[t]=pico+[str(completo69.index[-1].date())]
+                out[t] = completo69 if t in PRIORIDADE else completo69.loc[inicio69:]
 
     for i in range(0, len(ticks), 50):
         lote=ticks[i:i+50]
-        guardados={t:d for t in lote if (d:=anterior15(t)) is not None}
+        guardados={t:d for t in lote if t in antigos69 and (d:=anterior15(t)) is not None}
         if guardados:obter(list(guardados),True)
         longos=[t for t in lote if t not in out]
         if longos:obter(longos)
@@ -623,6 +651,8 @@ def cotacoes(ticks):
         time.sleep(2 ** (tentativa - 1))
         for t in faltam:
             obter([t])
+    try:atomico(arquivo69,json.dumps(antigos69,allow_nan=False).encode())
+    except OSError:INCIDENTES.append("Cache dos máximos indisponível")
     return out
 
 def pivots(s, k=5, maior=True):
@@ -1423,7 +1453,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 #tab.res26 .parAlvos>div:first-child{align-content:center}
 #tab.res26 td:nth-child(15){border-left:1px solid #d5e1e6}
  </style>
-<header class="topo"><h1>Análise de ações · Mercados globais</h1><div class="buscaTopo"><input id=q type=search maxlength=100 placeholder="Nome da empresa ou ticker" aria-label="Pesquisar todas as ações"><button id=buscarYahoo title="Pesquisar no Yahoo Finance">Yahoo Finance</button><button id=sino type=button aria-haspopup=dialog aria-label="Notificações da Watch List"><svg aria-hidden=true width=21 height=21 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 21h4M12 2v1"/></svg><span hidden id=novoAlerta></span></button><button id=ajudaTopo aria-haspopup="dialog">Ajuda</button>
+<header class="topo"><h1>Análise de ações · Mercados globais</h1><div class="buscaTopo"><input id=q type=search maxlength=100 placeholder="Nome da empresa ou ticker" aria-label="Pesquisar todas as ações"><button id="anoTop68" type="button">Ranking S&amp;P 500</button><button id=buscarYahoo title="Pesquisar no Yahoo Finance">Yahoo Finance</button><button id=sino type=button aria-haspopup=dialog aria-label="Notificações da Watch List"><svg aria-hidden=true width=21 height=21 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 21h4M12 2v1"/></svg><span hidden id=novoAlerta></span></button><button id=ajudaTopo aria-haspopup="dialog">Ajuda</button>
 <div id=painelYahoo><button id=fecharBusca aria-label="Fechar resultados">×</button><div id=resultadosYahoo role=status></div></div></div></header><section id=mercadoVix style="background:white;color:#143548;border:1px solid #dce6e9;border-radius:14px;padding:15px;margin:12px 0"></section><dialog id=avisosWatch aria-labelledby=tituloAvisos><form method=dialog><button style="float:right">Fechar ×</button></form><h2 id=tituloAvisos>Mercado e Watch List</h2><p>Abre um aviso para ler a justificação. Ao fechar o painel, só ficam os avisos por ler.</p><div id=listaAvisos></div></dialog>
 <dialog id=guiaTopo aria-labelledby=tituloAjuda><form method=dialog><button style="float:right">Fechar ×</button></form><h2 id=tituloAjuda>Pesquisa e análise</h2>
 <small>A pesquisa por nome ou ticker respeita os filtros ativos. Apaga o texto para voltar à seleção anterior.</small>
@@ -1493,6 +1523,43 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 #duelo66 small{line-height:1.45}
 @media(max-width:600px){#miolo66{padding:0 9px 10px}#duelo66 tr>*{padding:6px 4px;font-size:12px}#duelo66 h2{font-size:16px}#ctrl66 button{padding:5px 7px}#duelo66 tr>:first-child{width:32%}}
 </style>
+<style>
+#anoTop68{background:#0c645c;color:white;font-weight:650}
+#lista68{width:min(800px,95vw);max-height:91vh;border:none;border-radius:13px;padding:0;color:#16394c;box-sizing:border-box;box-shadow:0 20px 65px #12354844}
+#lista68::backdrop{background:#06213599}
+#lista68 header,#op68{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#lista68 header{justify-content:space-between;padding:12px 16px;background:#12384c;color:white}
+#lista68 h2{font-size:19px;margin:0;color:white}
+#lista68 button{font:600 13px system-ui;padding:8px 11px;border:1px solid #a9c3cc;border-radius:7px;background:white;color:#153d52;margin:0}
+#lista68 #csv68{background:#00685e;color:white;margin-left:auto}
+#lista68 select{margin:0;font-size:16px;font-weight:700;padding:6px 12px}
+#area68{padding:12px 16px}
+#op68{position:sticky;top:0;background:white;z-index:5;padding:6px 0}
+#estado68{font-size:13px;background:#e9f5f3;border-left:4px solid #087a6c;padding:9px;margin:8px 0;line-height:1.5}
+#lista68 table{font-size:14px;table-layout:fixed}
+#lista68 tr{cursor:default}
+#lista68 tr>*{min-width:0;position:static;white-space:normal;overflow-wrap:anywhere;padding:8px;text-align:left;font-variant-numeric:tabular-nums}
+#lista68 th{background:#143b50;color:white;font-size:13px}
+#lista68 tr>:first-child{width:7%;text-align:center}
+#lista68 tr>:nth-child(3){width:15%}
+#lista68 tr>:last-child{width:23%;text-align:right;font-weight:700}
+#lista68 tbody tr:nth-child(even){background:#f3f7f9}
+#lista68 tbody tr:first-child{background:#ddf4eb;font-weight:700}
+#lista68 details{font-size:13px;line-height:1.5;margin:11px 0}
+#lista68 summary{cursor:pointer;color:#05685d}
+@media(max-width:570px){#lista68 tr>*{padding:6px 3px;font-size:12px}#area68{padding:9px}#lista68 #csv68{margin:0}#lista68 h2{font-size:16px}#lista68 tr>:last-child{width:26%}}
+</style>
+<dialog id="lista68" aria-labelledby="h68">
+<header><h2 id="h68">Ranking anual · S&amp;P 500</h2><button id="sair68">Fechar ×</button></header>
+<div id="area68">
+<div id="op68"><label for="ano68">Ano</label><select id="ano68"></select><label for="quant68">Empresas</label><select id="quant68"></select><button id="csv68">Exportar CSV</button><button id="todos68">CSV · Todos os anos</button></div>
+<small>O CSV inclui o número de empresas selecionado por ano.</small><div id="estado68" aria-live="polite"></div>
+<details><summary>Como se calcula o retorno e quais são as fontes?</summary>
+<p>Consideram-se os membros do S&amp;P 500 no fecho da última sessão indicada. O retorno em USD corresponde à variação entre os fechos ajustados de ambas as datas, incluindo dividendos e desdobramentos. Para uma empresa que entrou durante o ano, conta também o período anterior à entrada. Se houver várias classes, apresenta-se a de melhor retorno.</p>
+<p>Excluem-se empresas sem os dois fechos comparáveis, incluindo novas entradas em bolsa sem cotação no final do ano anterior. A lista é independente da Watch List e dos filtros. Os símbolos e nomes podem refletir alterações societárias.</p>
+<p>Histórico · <a href="https://github.com/Johnbrick123/sp500-data" target="_blank" rel="noopener">sp500-data</a> e <a href="https://github.com/fja05680/sp500" target="_blank" rel="noopener">composição histórica</a>. Atualizações do ano em curso · Yahoo Finance.</p></details>
+<table><thead><tr><th>#</th><th>Empresa</th><th>Símbolo</th><th>Retorno (%)</th></tr></thead><tbody id="dados68"></tbody></table>
+</div></dialog>
 <div id="faixa66" hidden><b id="quant66"></b><div id="pares66"></div><button id="ver66" disabled>Ver comparação</button><button id="sair66">Cancelar</button></div>
 <dialog id="duelo66" aria-labelledby="titulo66">
 <div id="top66"><h2 id="titulo66"></h2><button id="jpg67">JPEG</button><button id="pdf67">PDF</button><button id="fecha66">Fechar ×</button></div>
@@ -1502,8 +1569,8 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <p>Cada indicador disponível para todas as ações dá um voto à única líder. Um empate no indicador não atribui votos. A leitura global compara análise técnica, solidez financeira, percentagem de Compra e Compra forte, ganho/risco e menor ATR relativo. São necessários quatro critérios e uma vantagem de pelo menos dois votos sobre a segunda classificada. As pontuações financeiras estimadas aparecem com * e ficam fora da votação. Fechos em datas diferentes impedem a conclusão.</p>
 <p>Para 1–3 meses comparam-se análise técnica e retornos a 1 e 3 meses. Para 3–12 meses comparam-se retornos a 6 e 12 meses e apoio dos analistas. Cada prazo exige os três dados e pelo menos duas vantagens. O longo prazo exige análise adicional. São regras descritivas, sem validação preditiva. O preço alvo técnico privilegia a projeção mais alta. A decisão e os pontos da tabela mantêm-se.</p>
 </details>
-<h3>Evolução comparada · base 100</h3>
-<div id="ctrl66"><label><input type="checkbox" id="ref66">S&amp;P 500 (SPY)</label><label><input type="checkbox" id="norm67">Normalizar pelo S&amp;P 500</label></div><small id="normNota"></small>
+<h3>Evolução comparada <span id="modoGraf69">· base 100</span></h3>
+<div id="ctrl66"><label><input type="checkbox" id="ref66">S&amp;P 500 (SPY)</label><label><input type="checkbox" id="norm67">Normalizar pelo máximo histórico</label></div><small id="normNota"></small>
 <div id="graf66"></div>
 <h3>Indicadores lado a lado</h3>
 <small>O verde assinala o valor mais favorável em cada linha. O traço indica dados indisponíveis.</small>
@@ -1677,7 +1744,7 @@ function qualidade14(){
  $('qConteudo').innerHTML='<div class="grid14">'+metricas.map(([k,n])=>'<div><small>'+k+'</small><strong>'+n.toLocaleString('pt-PT')+'</strong></div>').join('')+'</div><p>Os sinais exigem pelo menos 210 sessões e indicadores válidos. As cotações em cache ou anteriores à referência da mesma bolsa ficam fora dos sinais e alertas. Um feriado local pode afetar a comparação. As contagens excluem pesquisas externas.</p>'+
  pend.map(a=>'<div><b>'+e(a.t)+'</b> · '+e(a.data)+' · '+e(a.problema||a.alertaFX)+'</div>').join('')+
  (D.avisos||[]).map(s=>'<p>'+e(s)+'</p>').join('')+
- '<small>Versão 26.7 · As estatísticas históricas são fixas. O arquivo local regista cada execução bem-sucedida.</small>';
+ '<small>Versão 26.10 · As estatísticas históricas são fixas. O arquivo local regista cada execução bem-sucedida.</small>';
 }
 qualidade14();
 
@@ -2514,7 +2581,8 @@ function detalhe(t){
  ${temas2027Bloco(a)}
  <p id="prazos">${[1,3,6,12,24].map(m=>'<button data-m="'+m+'">'+m+(m===1?' mês':' meses')+'</button>').join('')}
  <button data-m="60">5 anos</button> <button data-m="0" title="Todo o histórico disponível desta ação">Máx.</button>
- <label><input type=checkbox id=medias checked> Médias</label> <label><input type=checkbox id=linhas checked> Formação e níveis</label></p>
+ <label><input type=checkbox id=medias checked> Médias</label> <label><input type=checkbox id=linhas checked> Formação e níveis</label>
+ <label><input type=checkbox id=ath69 ${a.pico69?.[0]>0?'':'disabled'}> Normalizar pelo máximo histórico</label></p><small id="nota69"></small>
  <div id=formGraf27></div><small id="aviso25" role="status"></small><small id="intervalo20"></small><div id=leitura></div><div id=precoGraf></div>
  <label>Indicador <select id=indicador>${['MACD e sinal','RSI 14','Estocástico K e D','Volume (milhões)','OBV (milhões)','PPO 10−30 (%)','Momento 10'].map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')}</select></label>
  <div id=indicGraf></div><section id="interpretacao21" aria-label="Interpretação do indicador" style="padding:12px 16px;background:#f6f9fb;border-left:4px solid #176a70;border-radius:6px;color:#183745"></section><p>Passa o cursor para consultar uma sessão. Clica no preço ou nas barras dos analistas para ver a empresa e as notícias. As linhas a roxo mostram a formação da janela indicada. Acima de seis meses, a análise destaca os últimos seis meses.</p>
@@ -2550,7 +2618,7 @@ function detalhe(t){
    }
    meses=m;escolhido=-1;atualizar()
   };
-  for(const id of ['indicador','medias','linhas'])$(id).onchange=atualizar;
+  for(const id of ['indicador','medias','linhas','ath69'])$(id).onchange=atualizar;
   atualizar();
  }
  box.scrollIntoView()
@@ -2598,7 +2666,10 @@ function mostrar21(g,i,j){
 }
 function grafico(a,meses,f27){
  for(const b of $('prazos').querySelectorAll('button'))b.setAttribute('aria-pressed',String(+b.dataset.m===meses));
- const g=a.graf, fim=g[0].length-1, inicio=new Date(g[0][fim]+'T00:00:00Z');
+ const normal=$('ath69').checked&&a.pico69?.[0]>0;
+ const fator=normal?100/a.pico69[0]:1;
+ $('nota69').textContent=normal?'100 = máximo histórico ajustado de '+num(a.pico69[0])+' '+a.moeda+' em '+a.pico69[1]+'. Preço, médias e níveis em % do máximo.':a.pico69?'':'Máximo histórico indisponível.';
+ const g=normal?a.graf.map((v,i)=>i>=1&&i<=4?v.map(x=>x==null?null:x*fator):v):a.graf, fim=g[0].length-1, inicio=new Date(g[0][fim]+'T00:00:00Z');
  const dia=inicio.getUTCDate();
  inicio.setUTCDate(1);inicio.setUTCMonth(inicio.getUTCMonth()-meses);
  inicio.setUTCDate(Math.min(dia,new Date(Date.UTC(inicio.getUTCFullYear(),inicio.getUTCMonth()+1,0)).getUTCDate()));
@@ -2612,9 +2683,13 @@ function grafico(a,meses,f27){
  const X=k=>65+(k-ini)*742/Math.max(1,n);
  function plot(id,indices,H){
   const principal=id==='precoGraf', marcar=principal&&$('linhas').checked;
-  const linhas=marcar?f27.linhas:[];
+  const linhas=marcar?f27.linhas.map(l=>l.map(([x,v])=>[x,v*fator])):[];
   const limites=marcar?[[f27.alvo,'Alvo','#007566'],[a.stop,'Stop','#b02a32']].filter(x=>x[0]!=null):
     indices[0]===7?[[70,'70','#ae4312'],[30,'30','#047065']]:indices[0]===8?[[80,'80','#ae4312'],[20,'20','#047065']]:[5,10,12,13].includes(indices[0])?[[0,'0','#657787']]:[];
+  if(principal&&normal){
+   for(const item of limites)item[0]*=fator;
+   limites.push([100,'Máximo','#566779'])
+  }
   const vals=[...indices.flatMap(i=>g[i].slice(ini)),...linhas.flat().map(z=>z[1]),...limites.map(z=>z[0])].filter(Number.isFinite);
   const lo=vals.reduce((a,b)=>Math.min(a,b),Infinity),hi=vals.reduce((a,b)=>Math.max(a,b),-Infinity);
   if(!vals.length){$(id).innerHTML='Sem histórico suficiente';return}
@@ -2636,7 +2711,7 @@ function grafico(a,meses,f27){
   let ultimo=-40;
   for(const [v,l,c] of limites.sort((a,b)=>b[0]-a[0])){
    ultimo=Math.max(ultimo+17,Y(v)+4);
-   svg+=`<path stroke="${c}" stroke-width="1.6" stroke-dasharray="5 4" d="M65 ${Y(v)}H807"/><text x="815" y="${ultimo}" fill="${c}">${principal?l+' '+num(v)+' '+a.moeda:l}</text>`
+   svg+=`<path stroke="${c}" stroke-width="1.6" stroke-dasharray="5 4" d="M65 ${Y(v)}H807"/><text x="815" y="${ultimo}" fill="${c}">${principal?l+' '+num(v)+(normal?'%':' '+a.moeda):l}</text>`
   }
   $(id).innerHTML='<p>'+indices.map((j,k)=>'<b style="color:'+cor[k]+'">━ '+nomes[j]+'</b>').join('　')+'</p><div class=w>'+svg+'<path class=cursor stroke="#608195" stroke-dasharray="3 3" d="M807 20V'+(H-30)+'"/></svg></div>';
   const el=$(id).querySelector('svg');
@@ -2653,8 +2728,8 @@ function grafico(a,meses,f27){
   };
  }
  function ler(i){
-  mostrar21(g,i,ind[0]);
-  $('leitura').textContent=g[0][i]+'  ·  '+[...preco,...ind].map(j=>nomes[j]+' '+num(g[j][i])).join('  ·  ');
+  mostrar21(a.graf,i,ind[0]);
+  $('leitura').textContent=g[0][i]+'  ·  '+[...preco,...ind].map(j=>nomes[j]+' '+num(g[j][i])+(normal&&j<=4?'%':'')).join('  ·  ');
   for(const cur of $('det').querySelectorAll('.cursor'))cur.setAttribute('transform','translate('+(X(i)-807)+' 0)')
  }
  plot('precoGraf',preco,328);plot('indicGraf',ind,185);ler(fim)
@@ -2851,6 +2926,39 @@ function abrirAvisos(){
  }
  $('avisosWatch').showModal()
 }
+const anos68=Object.keys(D.anuais68||{}).sort().reverse();
+function render68(){
+ const ano=$('ano68').value,r=D.anuais68[ano],limite=+$('quant68').value;
+ $('h68').textContent='Top '+limite+' · S&P 500 · '+ano;
+ $('csv68').textContent='CSV · '+ano;
+ $('todos68').title='Exportar as primeiras '+limite+' empresas de cada ano';
+ $('csv68').title='Exportar as primeiras '+limite+' empresas de '+ano;
+ const pt=d=>d.split('-').reverse().join('/');
+ const parcial=ano===anos68[0]||+r.fim.slice(5,7)<12||+r.fim.slice(-2)<28;
+ $('estado68').innerHTML='<b>'+ano+' · '+(parcial?'Acumulado até '+pt(r.fim):'Retorno anual')+'</b> · '+pt(r.base)+' a '+pt(r.fim)+'<br>'+r.n+' de '+r.total+' empresas com os dois fechos ajustados · '+(r.total-r.n)+' excluídas.<br>'+e(r.fonte)+(D.demo?' · Histórico real, separado da simulação.':'');
+ $('dados68').innerHTML=r.top.slice(0,limite).map(([t,n,x],i)=>'<tr><td>'+(i+1)+'</td><td>'+e(n)+'</td><td>'+e(t)+'</td><td>'+pct(x)+'</td></tr>').join('');
+ $('lista68').scrollTop=0
+}
+$('ano68').innerHTML=anos68.map(a=>'<option>'+a+'</option>').join('');
+$('quant68').innerHTML=Array.from({length:50},(_,i)=>'<option>'+(i+1)+'</option>').join('');
+$('quant68').value='20';
+$('ano68').onchange=$('quant68').onchange=render68;
+$('anoTop68').onclick=()=>{render68();$('lista68').showModal();$('lista68').scrollTop=0};
+$('sair68').onclick=()=>$('lista68').close();
+function csv68(todos){
+ const anos=todos?anos68:[$('ano68').value];
+ const linhas=[['Ano','Posição','Empresa','Símbolo','Retorno total (%)','Fecho inicial','Fecho final','Empresas avaliadas','Empresas no índice','Fonte']];
+ for(const ano of anos){
+  const r=D.anuais68[ano];
+  r.top.slice(0,+$('quant68').value).forEach(([t,n,x],i)=>linhas.push([ano,i+1,n,t,x.toFixed(6).replace('.',','),r.base,r.fim,r.n,r.total,r.fonte]))
+ }
+ const quote=v=>{let s=String(v);if(/^[=+@-]/.test(s)&&!(/^-?[0-9]+,[0-9]+$/.test(s)))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob(['\\ufeff'+linhas.map(row=>row.map(quote).join(';')).join('\\r\\n')],{type:'text/csv;charset=utf-8'}));
+ link.download='SP500_Top'+$('quant68').value+'_'+(todos?'2000_'+anos68[0]:anos[0])+'.csv';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+}
+$('csv68').onclick=()=>csv68(false);
+$('todos68').onclick=()=>csv68(true);
 let ativa66=false,escolha66=[],prazo66=3,token66=0;
 function marcar66(r,t){
  if(!ativa66)return;
@@ -2970,7 +3078,8 @@ let spyDados66;
 async function grafico66(){
  const id=++token66,par=par66(),m=prazo66,box=$('graf66'),ref=$('ref66').checked,norm=$('norm67').checked;
  $('jpg67').disabled=$('pdf67').disabled=true;
- $('normNota').textContent=norm?'Base 100 relativa ao SPY. Acima de 100, a ação supera o SPY desde o início do período. Abaixo de 100, fica atrás.':'';
+ $('modoGraf69').textContent=norm?'· % do máximo histórico':'· base 100';
+ $('normNota').textContent=norm?'100 = máximo intradiário ajustado de cada ativo em todo o histórico disponível. 80 = 20% abaixo do máximo. O período só muda o intervalo visível.':'';
 
  box.textContent='A carregar as séries…';
  $('ctrl66').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.m===m)));
@@ -2978,11 +3087,11 @@ async function grafico66(){
  const series=await Promise.all(par.map(a=>serie66(a,m)));
  const nomes=par.map(a=>a.t),cores=['#007469','#8240a5','#c0520c','#245cbd','#bf2853'].slice(0,par.length);
  let notas=[];
- if(ref||norm){
+ if(ref){
   try{
    if(!spyDados66)spyDados66=new Map(D.spy66?await ficheiro25(D.spy66):JSON.parse($('spy66').textContent));
-   if(spyDados66.size){series.push({dados:spyDados66});nomes.push('SPY');cores.push('#596a79')}else throw Error()
-  }catch{if(norm){if(id===token66)box.textContent='SPY indisponível. Desmarca a normalização para ver os preços em base 100.';return}notas.push('SPY indisponível.')}
+   if(spyDados66.size&&(!norm||D.spyPico69?.[0]>0)){series.push({dados:spyDados66});nomes.push('SPY');cores.push('#596a79')}else throw Error()
+  }catch{notas.push('SPY indisponível.')}
  }
  if(id!==token66)return;
  const ds=[...series[0].dados.keys()].filter(d=>series.every(s=>s.dados.get(d)>0));
@@ -2993,12 +3102,13 @@ async function grafico66(){
  if(m&&ds[0]>base)notas.push('Histórico comum mais curto do que o período pedido.');
  const datas=m?ds.slice(Math.max(0,ds.findLastIndex(d=>d<=base))):ds;
  if(datas.length<2)throw Error();
- const vals=series.map(s=>datas.map(d=>100*s.dados.get(d)/s.dados.get(datas[0])));
+ const picos=par.map(a=>a.pico69).concat([D.spyPico69]);
  if(norm){
-  const benchmark=vals.pop();
-  for(const v of vals)for(let i=0;i<v.length;i++)v[i]=100*v[i]/benchmark[i];
-  if(ref)vals.push(benchmark.map(()=>100));else nomes.pop()
+  const faltam=nomes.filter((t,i)=>!(picos[i]?.[0]>0)||datas.some(d=>series[i].dados.get(d)>picos[i][0]*1.0001));
+  if(faltam.length){box.textContent='Máximo histórico indisponível para '+faltam.join(', ')+'. Desmarca a normalização para ver a evolução em base 100.';return}
+  notas.push('Máximos · '+nomes.map((t,i)=>t+' '+num(picos[i][0])+' '+(par[i]?.moeda||'USD')+' ('+picos[i][1]+')').join(' · '))
  }
+ const vals=series.map((s,j)=>datas.map(d=>100*s.dados.get(d)/(norm?picos[j][0]:s.dados.get(datas[0]))));
  if(series.some(s=>s.parcial))notas.push('Usou-se o histórico local disponível.');
  const w=box.clientWidth<550?380:820,h=215,n=datas.length;
  let lo=100,hi=100;
@@ -3016,7 +3126,7 @@ async function grafico66(){
  box.innerHTML='<div id="leg66"></div><svg role="img" aria-label="Evolução em base 100" viewBox="0 0 '+w+' '+h+'" font-size="12" fill="#344e61">'+svg+'</svg><small>'+n+' sessões comuns · Fechos ajustados nas moedas locais, sem conversão cambial. '+notas.join(' ')+'</small>';
  function ler(i){
   $('cursor66').setAttribute('d','M'+x(i)+' 14V180');
-  $('leg66').innerHTML=date(datas[i])+vals.map((v,j)=>'<span style="color:'+cores[j]+'">'+e(nomes[j])+' '+num(v[i])+' ('+(v[i]>=100?'+':'')+num(v[i]-100)+'%)</span>').join('')
+  $('leg66').innerHTML=date(datas[i])+vals.map((v,j)=>'<span style="color:'+cores[j]+'">'+e(nomes[j])+' '+num(v[i])+(norm?'% · '+num(Math.max(0,100-v[i]))+'% abaixo':' ('+(v[i]>=100?'+':'')+num(v[i]-100)+'%)')+'</span>').join('')
  }
  const el=box.querySelector('svg');el.onpointermove=ev=>{const r=el.getBoundingClientRect();ler(Math.max(0,Math.min(n-1,Math.round(((ev.clientX-r.left)*w/r.width-55)/(w-68)*(n-1)))))};
  el.onpointerleave=()=>ler(n-1);ler(n-1);box.final67=()=>ler(n-1)
@@ -3073,7 +3183,7 @@ async function exportar67(pdf){
  para($('info66').textContent,15);y+=5;
  for(const el of $('texto66').children)para(el.innerText,el.tagName==='STRONG'?22:16,el.tagName==='STRONG',el.tagName==='STRONG'?green:ink);
  y+=9;
- para('Evolução · '+$('ctrl66').querySelector('[aria-pressed=true]').textContent+($('norm67').checked?' · Relativa ao S&P 500 (SPY)':' · Base 100'),20,true,green);
+ para('Evolução · '+$('ctrl66').querySelector('[aria-pressed=true]').textContent+($('norm67').checked?' · Percentagem do máximo histórico':' · Base 100'),20,true,green);
  if($('normNota').textContent)para($('normNota').textContent,15);
  const svg=$('graf66').querySelector('svg');
  let img=null,src;
@@ -3210,7 +3320,7 @@ def consultar_acao(t):
     import yfinance as yf
     import re
     empresa=yf.Ticker(t)
-    d=externo15(empresa,t)
+    d=externo15(empresa,t,True)
     d=d[["Close","High","Low","Volume"]].replace([np.inf,-np.inf],np.nan).dropna().sort_index()
     d=d[~d.index.duplicated(keep="last")]
     d=fechar(d,t)
@@ -3276,7 +3386,7 @@ def consultar_acao(t):
     if moeda in ("GBp","GBX","—"):a["alvoA"]=None
     a["ytd"]=a["ret15"].get("ytd",[None])[0]
     a.update(qualidade18(empresa,i))
-    if t not in PRIORIDADE:a.update(limitado25=True,arquivo25=True)
+    a["pico69"]=pico69(longo)
     a["historicoExt"]=a.pop("graf")
     a["historicoExt"].append(passado20(longo,t,a["historicoExt"]))
     return a
@@ -3523,6 +3633,46 @@ def mercado(sessao, demo, series=None):
         print("Mercado indisponível:",exc)
         return None
 
+def ranking68(acoes,sessao):
+    # Fechos ajustados e composição histórica Johnbrick123/sp500-data.
+    # Nomes e símbolos históricos reconciliados com fja05680/sp500.
+    import base64, math
+    anos=json.loads(gzip.decompress(base64.b64decode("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")))
+    if DEMO:return anos
+    arquivo=LOCAL/"anuais68.json"
+    try:
+        anteriores=json.loads(arquivo.read_text(encoding="utf8")) if arquivo.exists() else {}
+        for ano,reg in anteriores.items():
+            if ano>="2026" and reg["fim"]>=anos.get(ano,{}).get("fim","") and len(reg["top"])==50:
+                anos[ano]=reg
+    except Exception as exc:print("Histórico anual indisponível",type(exc).__name__)
+    if not sessao:return anos
+    fim=str(sessao)[:10]
+    ano=fim[:4]
+    if ano<"2026" or fim<=anos.get(ano,{}).get("fim",""):return anos
+    grupos={"GOOGL":"GOOG","NWSA":"NWS","FOXA":"FOX","UAA":"UA","DISCK":"DISCA"}
+    universo=set()
+    registos=[]
+    for a in acoes:
+        if "500" not in a.get("indices",[]):continue
+        chave=grupos.get(a["t"],a["t"])
+        universo.add(chave)
+        ret=(a.get("ret15") or {}).get("ytd")
+        if str(a.get("data"))[:10]!=fim or not ret or not isinstance(ret[0],(int,float)) or not math.isfinite(ret[0]):continue
+        if ret[4][:7]!=str(int(ano)-1)+"-12":continue
+        registos.append((ret[4],chave,a["t"],a["nome"],ret[0]))
+    if len(registos)<400:return anos
+    from collections import Counter
+    base=Counter(r[0] for r in registos).most_common(1)[0][0]
+    validos={}
+    for data,chave,t,nome,x in sorted(registos,key=lambda r:(-r[4],r[2])):
+        if data==base:validos.setdefault(chave,[t,nome,x])
+    if len(validos)<400:return anos
+    anos[ano]=dict(base=base,fim=fim,total=len(universo),n=len(validos),top=list(validos.values())[:50],fonte="Yahoo Finance · composição do dashboard")
+    try:atomico(arquivo,json.dumps({k:v for k,v in anos.items() if k>="2026"},ensure_ascii=False).encode())
+    except OSError as exc:print("Cache anual indisponível",type(exc).__name__)
+    return anos
+
 def main():
     INCIDENTES.clear()
     inicio25=passo25=time.perf_counter()
@@ -3640,6 +3790,7 @@ def main():
                     data=None if d is None else str(d.index[-1].date())))
             continue
         a.update(sinal)
+        a["pico69"]=topo69(longo,t_sym)
         a["graf"].append(passado20(longo,t_sym,a["graf"]))
         a["ytd"]=a["ret15"].get("ytd",[None])[0]
         a["potencial"] = round(100*(a["alvo"]/a["preco"]-1),2) if a["alvo"] and a["preco"]>0 else None
@@ -3705,7 +3856,7 @@ def main():
     out = RAIZ/("dashboard_demo.html" if DEMO else "dashboard.html")
     sessao,dataAnterior,rankingAnterior=comparar_sessoes(out,px,acoes)
     if spy is None:sessao,dataAnterior,rankingAnterior=None,None,[]
-    dados.update(versao=26,mercado=estado25(sessao,series25),servico25=os.getenv("HISTORICO_URL","").rstrip("/"),avisos=avisos,cache=sorted(CACHE))
+    dados.update(versao=26,spyPico69=topo69(spy,"SPY"),mercado=estado25(sessao,series25),servico25=os.getenv("HISTORICO_URL","").rstrip("/"),avisos=avisos,cache=sorted(CACHE))
     def serializar(obj):
         return json.dumps(obj, default=float, separators=(",",":"),allow_nan=False).replace("<","\\u003c")
     calendarios, blocos = {}, []
@@ -3736,7 +3887,7 @@ def main():
             blocos.append('<script type="application/json" id="spy66">'+serializar(pares66)+'</script>')
     dados["calendarios"]=list(calendarios)
     resumo={k:v for k,v in dados.items() if k not in ("calendarios","acoes")}
-    pagina=HTML.replace("__RESUMO__",serializar(resumo)).replace("__DADOS__",serializar(dict(acoes=dados["acoes"],calendarios=dados["calendarios"],sessao=sessao,dataAnterior=dataAnterior,rankingAnterior=rankingAnterior)))
+    pagina=HTML.replace("__RESUMO__",serializar(resumo)).replace("__DADOS__",serializar(dict(acoes=dados["acoes"],anuais68=ranking68(dados["acoes"],sessao),calendarios=dados["calendarios"],sessao=sessao,dataAnterior=dataAnterior,rankingAnterior=rankingAnterior)))
     salvar_painel(out,pagina+"".join(blocos),dados["acoes"],sessao or ultima)
     etapa25("Ranking e publicação local",passo25)
     etapa25("TOTAL",inicio25)
