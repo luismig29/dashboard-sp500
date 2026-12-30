@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "30 22 * * 1-5"   # dias úteis, 22:30 UTC (depois do fecho nos EUA)
+concurrency:
+  group: dashboard-sp500
+  cancel-in-progress: false
 permissions:
   contents: read
   pages: write
@@ -19,10 +22,49 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install yfinance pandas numpy lxml
-      - run: python dashboard_sp500.py --sp1500
-      - run: mkdir site && cp dashboard.html site/index.html
+      - uses: actions/cache@v5
+        with:
+          path: |
+            .dashboard_local
+            dashboard.html
+          key: painel-v25-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            painel-v25-
+      - name: Gerar dashboard e históricos
+        env:
+          WATCHLIST: ${{ vars.WATCHLIST }}
+          HISTORICO_URL: ${{ vars.HISTORICO_URL }}
+        run: python -u dashboard_sp500.py --sp1500 --separado
+      - name: Validar painel e ficheiros de histórico
+        run: |
+          python - <<'PYTHON'
+          import json, pathlib
+          html = pathlib.Path("dashboard.html").read_text(encoding="utf-8")
+          dec = json.JSONDecoder()
+          resumo = dec.raw_decode(html.split("<script>const D=",1)[1])[0]
+          acoes = dec.raw_decode(html.split("<script>Object.assign(D,",1)[1])[0]["acoes"]
+          assert not resumo["demo"] and resumo["versao"] == 26 and acoes
+          total = 0
+          for a in acoes:
+              if not a.get("serie"):
+                  continue
+              recente, longo = [pathlib.Path(a[k].split("?")[0]) for k in ("ficheiro25","longo25")]
+              dados = json.loads(recente.read_text())
+              assert len(dados) == 4 and len(set(map(len,dados))) == 1 and dados[0][-1] == a["data"], a["t"]
+              assert isinstance(json.loads(longo.read_text()), (str,type(None))), a["t"]
+              total += 1
+          assert total > 0
+          print(total, "gráficos validados")
+          PYTHON
+      - name: Preparar apenas os ficheiros públicos
+        run: |
+          mkdir -p site
+          cp dashboard.html site/index.html
+          cp -r historicos site/
+          du -sh site/index.html site/historicos
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
       - id: deploy
         uses: actions/deploy-pages@v5
+
