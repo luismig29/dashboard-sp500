@@ -357,7 +357,7 @@ def salvar_painel(out,html,registos,sessao):
         itens=[{k:a.get(k) for k in chaves} for a in registos]
         stamp=dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         arquivo=LOCAL/"decisoes"/sessao/(stamp+".json.gz")
-        atomico(arquivo,gzip.compress(json.dumps(dict(versao=16,sessao=sessao,gerado=stamp,indices=INDICES_ATIVOS,acoes=itens),default=float,allow_nan=False).encode()))
+        atomico(arquivo,gzip.compress(json.dumps(dict(versao=18,sessao=sessao,gerado=stamp,indices=INDICES_ATIVOS,acoes=itens),default=float,allow_nan=False).encode()))
     atomico(out,html.encode())
 
 def fechar(d,t):
@@ -917,6 +917,75 @@ def obter_capital(i, empresa, moeda):
         except Exception: pass
     return None,moeda,"Sem capitalização disponível"
 
+def calcular_piotroski(b, r, c):
+    """Demonstrações anuais. Valores em falta ficam fora do denominador."""
+    datas = sorted(set().union(*(set(x.columns) for x in (b,r,c))), reverse=True)
+    if not datas:
+        return {}
+    d = datas[0]
+    def anterior(x):
+        return next((y for y in datas if x is not None and 350 <= (x-y).days <= 380),None)
+    p = anterior(d)
+    q = anterior(p)
+    def ler(tab,data,*campos):
+        for k in campos:
+            if data in tab.columns and k in tab.index:
+                v = pd.to_numeric(tab.at[k,data],errors='coerce')
+                if pd.notna(v) and np.isfinite(v):
+                    return float(v)
+    def dividir(x,y):
+        return x/y if x is not None and y is not None and y>0 else None
+    def ratios(x,y):
+        fim,inicio = (ler(b,z,'Total Assets') for z in (x,y))
+        media = (fim+inicio)/2 if fim and inicio and min(fim,inicio)>0 else None
+        vendas = ler(r,x,'Total Revenue')
+        lucro = ler(r,x,'Net Income Before Extraordinary Items','Net Income Continuous Operations','Net Income')
+        return (dividir(lucro,inicio),dividir(ler(c,x,'Operating Cash Flow'),inicio),
+                dividir(ler(b,x,'Long Term Debt'),media),
+                dividir(ler(b,x,'Current Assets'),ler(b,x,'Current Liabilities')),
+                dividir(ler(r,x,'Gross Profit'),vendas),dividir(vendas,inicio))
+    roa,fluxo,divida,liq,margem,rot = ratios(d,p)
+    ant,_,da,la,ma,ra = ratios(p,q)
+    emissao = ler(c,d,'Common Stock Issuance')
+    if emissao is None and ler(c,d,'Issuance Of Capital Stock')==0:
+        emissao = 0
+    testes = [(roa,0),(fluxo,0),(roa,ant),(fluxo,roa),(divida,da),
+              (liq,la),(emissao,0),(margem,ma),(rot,ra)]
+    sinais = [None if x is None or y is None else x<y if j==4 else x==0 if j==6 else x>y
+              for j,(x,y) in enumerate(testes)]
+    n = sum(s is not None for s in sinais)
+    total = sinais.count(True)
+    return dict(fscore=round(9*total/n,1) if n else None,
+                piotro=dict(data=str(d)[:10],n=n,total=total,sinais=sinais,valores=testes))
+
+def qualidade18(empresa,i):
+    try:
+        if DEMO:
+            if not i: return {}
+            j = int(i['operatingCashflow']/1e9+.5)
+            d,p,q = pd.to_datetime(['2025-12-31','2024-12-31','2023-12-31'])
+            b = pd.DataFrame({d:[16,7-j,3+i['currentRatio'],(3+i['currentRatio'])/i['currentRatio']],
+                              p:[15,6,4,3],q:[14,None,None,None]},
+                             index=['Total Assets','Long Term Debt','Current Assets','Current Liabilities'])
+            r = pd.DataFrame({d:[12,3+j,i['netIncomeToCommon']/1e9],p:[12/(1+i['revenueGrowth']),4,1.3]},
+                             index=['Total Revenue','Gross Profit','Net Income'])
+            c = pd.DataFrame({d:[i['operatingCashflow']/1e9,None if j==2 else int(j==0)]},
+                             index=['Operating Cash Flow','Common Stock Issuance'])
+            return calcular_piotroski(b,r,c)
+        if empresa is not None:
+            def anual(nome):
+                try:
+                    tab = getattr(empresa,nome)
+                    if isinstance(tab,pd.DataFrame):
+                        return tab.dropna(axis=1,how='all')
+                except Exception as exc:
+                    print('Dados anuais indisponíveis:',nome,type(exc).__name__)
+                return pd.DataFrame()
+            return calcular_piotroski(anual('balance_sheet'),anual('income_stmt'),anual('cashflow'))
+    except Exception as exc:
+        print('Piotroski indisponível:',getattr(empresa,'ticker',''),type(exc).__name__)
+    return {}
+
 def perfis(acoes, limitar):
     import math
     if not DEMO:
@@ -973,6 +1042,7 @@ def perfis(acoes, limitar):
             a["fonteCap"]="Nasdaq · Stock Screener"
         a["capLocal"]=capital if isinstance(capital,(int,float)) and math.isfinite(capital) and capital>0 else None
         a["fin"] = resumo_financeiro(i,a["setor"])
+        a.update(qualidade18(empresa if not limitar.is_set() else None,i))
         for chave, campo in (("media","recommendationMean"),("n","numberOfAnalystOpinions"),("alvoA","targetMeanPrice")):
             x = i.get(campo)
             if isinstance(x,(float,int)) and math.isfinite(x) and x>0: a[chave]=x
@@ -1048,8 +1118,8 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 #tab td,#tab th{padding:10px 8px;line-height:1.3}
 #tab th,#tab button.ordenar,#tab .saude,#tab .apoio{font-size:14px}
 #tab small{font-size:13px;line-height:1.3;margin-top:3px}
-#tab th:nth-child(n+4):nth-child(-n+8){background:#075c60}
-#tab tr:not(.venda) td:nth-child(n+4):nth-child(-n+8){background:#eef9f7}
+#tab th:nth-child(n+4):nth-child(-n+9){background:#075c60}
+#tab tr:not(.venda) td:nth-child(n+4):nth-child(-n+9){background:#eef9f7}
 #tab td:nth-child(5){font-size:20px;font-weight:750;text-align:center}
 #tab td:nth-child(3),#tab th:nth-child(3){position:sticky;left:0;min-width:146px;max-width:185px}
 #tab td:nth-child(3){background:white;border-left:5px solid var(--cor);z-index:1;box-shadow:1px 0 #d8e3e8}
@@ -1057,9 +1127,9 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 #tab td:nth-child(3) b{font-size:17px}
 #tab .empresa{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
 #tab td:nth-child(4){min-width:102px}
-#tab td:nth-child(7){min-width:112px}
-#tab td:nth-child(8){min-width:104px}
-#tab td:nth-child(11){white-space:nowrap}
+#tab td:nth-child(8){min-width:112px}
+#tab td:nth-child(9){min-width:104px}
+#tab td:nth-child(12){white-space:nowrap}
 #tab tbody tr:hover td{box-shadow:inset 0 0 0 999px #1277890c}
 #tab .campoCap{cursor:pointer;text-decoration:underline dotted;text-underline-offset:4px}
 #tab .venda .cap{color:#af1823;background:#ffdfdf}
@@ -1085,7 +1155,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
  #tab .ordenar,#tab .prazo,#tab .cap,#tab .mudanca,#tab .saude,#tab .analiseVotos div{box-sizing:border-box;min-width:0;max-width:100%;padding-inline:1px;white-space:normal;overflow-wrap:anywhere;hyphens:auto}
  #tab .ordenar{width:100%;text-align:center}
  #tab th,#tab td{text-align:center}
- #tab td:nth-child(3),#tab td:nth-child(7),#tab td:nth-child(14){text-align:left}
+ #tab td:nth-child(3),#tab td:nth-child(8),#tab td:nth-child(15){text-align:left}
  #tab .prazo{margin-inline:auto}
  #tab input{margin:0;max-width:100%;width:clamp(13px,1vw,19px)}
  #tab .analiseVotos{max-width:100%;justify-content:center;text-align:center}
@@ -1098,7 +1168,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
  #tab .analiseVotos .apoio{display:inline;margin-right:3px}
 }
 @media(max-width:899px){#tab{overflow-x:auto;max-height:none}}
-#tab td:nth-child(18) .mudanca{font-size:clamp(10px,.77vw,14px);white-space:normal;background:transparent}
+#tab td:nth-child(19) .mudanca{font-size:clamp(10px,.77vw,14px);white-space:normal;background:transparent}
 
 .topo,.buscaTopo{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .topo{justify-content:space-between}
@@ -1129,7 +1199,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 #qDados summary{font-weight:650}#qConteudo{max-height:45vh;overflow:auto;font-size:14px;overflow-wrap:anywhere}
 .grid14{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px;margin:10px 0}
 .grid14 strong{font-size:17px}.aux14 button{margin-top:10px}
-#tab .p14{background:#e3f1f5;border:0;padding:3px 5px;color:#124961;font:inherit;max-width:100%;text-decoration:underline;cursor:pointer}
+#tab .f18{background:#fff;border:1px solid #90b5b4;color:#104d50;font-weight:bold;padding:3px;cursor:pointer}#tab .f18 small{font-size:10px}#tab .p14{background:#e3f1f5;border:0;padding:3px 5px;color:#124961;font:inherit;max-width:100%;text-decoration:underline;cursor:pointer}
 #hist14{box-sizing:border-box;width:min(96vw,860px);border:none;color:#18384b;border-radius:15px;padding:20px;max-height:85vh;overflow:auto}
 #hist14 table{width:100%;min-width:600px;table-layout:auto;font-size:14px}#hist14 td,#hist14 th{text-align:center;min-width:0;padding:9px 6px;white-space:normal}
 #hist14::backdrop{background:#031c2f77}
@@ -1151,7 +1221,13 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 #rent15 .eixo15:after{content:"";position:absolute;left:50%;height:100%;border-left:1px solid #718995}
 #rent15 i{position:absolute;height:100%;border-radius:3px}
 @media(max-width:945px){#rent15 .comparar15{display:block}#rent15 .perfil15{margin-top:12px}#rent15 td,#rent15 th{padding:5px}}
-</style>
+#pontos17{width:min(94vw,510px);max-height:88vh;box-sizing:border-box;padding:20px;border:0;border-radius:16px;color:#15394c;overflow:auto;font-size:14px}
+ #pontos17::backdrop{background:#0e263a88}#pontos17 h2{margin:0 0 5px;font-size:22px}#pontos17 h3{margin:14px 0 6px;font-size:14px}
+ #pontos17 .saldo17{background:#eff5f8;padding:10px;border-radius:8px;margin:10px 0}
+ .bons17{display:flex;gap:5px;flex-wrap:wrap}.bons17 span{padding:4px 8px;border-radius:6px;background:#dcf4ed;color:#005948;font-weight:600;font-size:13px}
+ .linha17{display:grid;grid-template-columns:28% 1fr 25px;gap:6px;padding:7px 0;border-bottom:1px solid #dfeaed;font-size:13px;overflow-wrap:anywhere}.linha17 strong{text-align:right}
+ #pontos17 small{margin-top:10px;line-height:1.4}
+ </style>
 <header class="topo"><h1>S&amp;P and All world indexes stocks analysis</h1><div class="buscaTopo"><input id=q type=search maxlength=100 placeholder="Nome da empresa ou ticker" aria-label="Pesquisar todas as ações"><button id=buscarYahoo title="Pesquisar no Yahoo Finance">Yahoo Finance</button><button id=sino type=button aria-haspopup=dialog aria-label="Notificações da Watch List"><svg aria-hidden=true width=21 height=21 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 21h4M12 2v1"/></svg><span hidden id=novoAlerta></span></button><button id=ajudaTopo aria-haspopup="dialog">Ajuda</button>
 <div id=painelYahoo><button id=fecharBusca aria-label="Fechar resultados">×</button><div id=resultadosYahoo role=status></div></div></div></header><section id=mercadoVix style="background:white;color:#143548;border:1px solid #dce6e9;border-radius:14px;padding:15px;margin:12px 0"></section><dialog id=avisosWatch aria-labelledby=tituloAvisos><form method=dialog><button style="float:right">Fechar ×</button></form><h2 id=tituloAvisos>Mercado e Watch List</h2><p>Abre um aviso para ler a justificação. Ao fechar o painel, só ficam os avisos por ler.</p><div id=listaAvisos></div></dialog>
 <dialog id=guiaTopo aria-labelledby=tituloAjuda><form method=dialog><button style="float:right">Fechar ×</button></form><h2 id=tituloAjuda>Pesquisa e análise</h2>
@@ -1169,7 +1245,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <p><b>Rentabilidade</b> · A tabela abre em YTD. Escolhe o prazo no cabeçalho e clica no valor para ver os dez períodos. A ordenação e o filtro «Rentabilidade selecionada» seguem o seletor. Combina filtros de prazos fixos em «Filtrar colunas». Os resumos setoriais, a Watch List e «Supera setor» continuam em YTD.</p><p>A Watch List abre com todas as ações marcadas. Podes ativar os filtros sem apagar as escolhas. A caixa mostra sempre a lista completa. O retorno YTD é a média simples dos retornos disponíveis no ano da referência, na moeda de cada ação, com o mesmo peso para todas. As datas das últimas cotações podem variar. A diferença compara essa média com o SPY em pontos percentuais. O sino compara decisões válidas ao carregar a página ou atualizar uma ação externa. Os avisos ficam neste navegador até serem lidos. O filtro de índice inclui a lista fixa. Limpa os filtros para voltar ao universo completo.</p>
 <p>As barras comparam o mês anterior com o atual. Passa o cursor sobre as barras para consultar as contagens por categoria. Um travessão indica dados indisponíveis. A percentagem de compra serve para ordenar. A média e o número de opiniões servem para confirmar a Compra forte. A coluna dos analistas indica a opinião mais votada no período atual. Em caso de empate, mostra cada opinião empatada. A classificação automática continua a usar a média de consenso.</p>
 <p>Potencial bruto = (alvo técnico ÷ preço − 1) × 100. O alvo vem da formação ou do máximo das últimas 252 sessões disponíveis. Um máximo anterior pode estar acima do preço mesmo em Venda. Valores negativos indicam queda. O travessão indica dados insuficientes ou ausência de alvo. Sem prazo, custos, impostos ou efeito cambial. Não há garantia de lucro.</p>
-<p>Cada setor mostra até 10 ações, primeiro as de Compra forte e depois as de Compra, pela ordem indicada. Os filtros de coluna combinam-se entre si e com os restantes filtros. A ordenação escolhida muda só a apresentação das linhas. Os valores em falta ficam no fim. O navegador guarda a ordem e os filtros de coluna. As caixas contam os sinais que passam nos filtros. As ações ★ da lista fixa aparecem sempre, mesmo fora das dez primeiras. A seta mede lugares ganhos ou perdidos entre todas as ações analisadas do setor, incluindo entradas e saídas. A sessão de referência segue o calendário do SPY. Os totais incluem ações fora do índice. YTD mede a variação desde o último fecho do ano anterior até à última sessão comum. Cada caixa compara os fechos ajustados do ETF setorial e do SPY, que acompanha o S&amp;P 500. A diferença é expressa em pontos percentuais (p.p.). A comparação de cada ação usa a rentabilidade na sua moeda local. Seleciona uma linha para ver os indicadores.</p></details></dialog><p id=info></p><details id=qDados><summary id=qTitulo></summary><div id=qConteudo></div></details><dialog id=rent15 aria-labelledby="titulo15"><div id=conteudo15></div></dialog><dialog id=hist14><form method=dialog><button style="float:right">Fechar ×</button></form><div id=hCorpo></div></dialog><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><h2 style="margin:8px 0">Setores</h2><div class=g id=sec></div>
+<p>Cada setor mostra até 10 ações, primeiro as de Compra forte e depois as de Compra, pela ordem indicada. Os filtros de coluna combinam-se entre si e com os restantes filtros. A ordenação escolhida muda só a apresentação das linhas. Os valores em falta ficam no fim. O navegador guarda a ordem e os filtros de coluna. As caixas contam os sinais que passam nos filtros. As ações ★ da lista fixa aparecem sempre, mesmo fora das dez primeiras. A seta mede lugares ganhos ou perdidos entre todas as ações analisadas do setor, incluindo entradas e saídas. A sessão de referência segue o calendário do SPY. Os totais incluem ações fora do índice. YTD mede a variação desde o último fecho do ano anterior até à última sessão comum. Cada caixa compara os fechos ajustados do ETF setorial e do SPY, que acompanha o S&amp;P 500. A diferença é expressa em pontos percentuais (p.p.). A comparação de cada ação usa a rentabilidade na sua moeda local. Seleciona uma linha para ver os indicadores.</p></details></dialog><p id=info></p><details id=qDados><summary id=qTitulo></summary><div id=qConteudo></div></details><dialog id=rent15 aria-labelledby="titulo15"><div id=conteudo15></div></dialog><dialog id=pontos17 aria-labelledby=tit17><form method=dialog><button style="float:right">Fechar ×</button></form><div id=resumo17></div></dialog><dialog id=hist14><form method=dialog><button style="float:right">Fechar ×</button></form><div id=hCorpo></div></dialog><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><h2 style="margin:8px 0">Setores</h2><div class=g id=sec></div>
 <button id=watch></button><small id=memoria role=status></small>
 <dialog id=ficha><form method=dialog><button>Fechar ×</button></form><div id=corpo></div></dialog>
 <h2 id=tit></h2><div class="guia"><span id=referencia></span>　<b class="subiu">↑ Subiu</b>　<b class="desceu">↓ Desceu</b>　= Manteve　— Sem comparação</div><div class="filtros"><div><div id=caps role="group" aria-label="Capitalizações, seleção múltipla"></div><small>Podes combinar várias categorias. Escolhe «Todas» para retirar o filtro.</small></div><label><input type="checkbox" id="minGR1" autocomplete="off"> Ganho/risco &gt; 1</label><label><input type="checkbox" id="minGR15" autocomplete="off"> Ganho/risco ≥ 1,5</label><label><input type="checkbox" id="minGR" autocomplete="off"> Ganho/risco ≥ 2</label>
@@ -1178,7 +1254,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <div class="controlo"><button id="exportar" disabled>Exportar CSV</button><div id=prioridades></div><button id=resetOrdem>Ordem inicial</button><details><summary>Filtrar colunas</summary>
 <select id=campoFiltro aria-label="Escolher coluna"></select> <span id=valoresFiltro></span> <button id=aplicarFiltro>Aplicar filtro</button><small id=erroFiltro class=n></small></details></div>
 <div id=ativos></div><small class=instrucoes>Clica nos títulos pela ordem de prioridade. Novo clique inverte a seta. Usa × para remover um critério. As posições e as setas diárias mantêm o ranking do setor.</small>
-<div id=legendaVotos></div><div id=chaveDec><b>Rentab. %</b> · Escolhe o prazo no cabeçalho e clica no valor para comparar. «Supera setor» mantém o YTD.<br><b>FR 3M</b> · Diferença de retorno face ao SPY em pontos percentuais, nas moedas de cotação. Clica nos pontos para consultar o teste histórico.<br><b>Como se decide</b> · As colunas a verde mostram a decisão e os seus critérios. A coluna Pontos mostra o estado de 0 a 9. Clica no número para ver a pontuação técnica original e o histórico. Os limites de decisão abaixo referem-se à pontuação técnica.<br><b>Venda</b> ≤ −3　 <b>Manter</b> −2 a 2　 <b>Compra</b> ≥ 3　 <b>Compra forte</b> ≥ 7 com confirmação dos analistas.</div>
+<div id=legendaVotos></div><div id=chaveDec><b>Rentab. %</b> · Escolhe o prazo no cabeçalho e clica no valor para comparar. «Supera setor» mantém o YTD.<br><b>FR 3M</b> · Diferença de retorno face ao SPY em pontos percentuais, nas moedas de cotação. O teste histórico está disponível no detalhe da ação.<br><b>Como se decide</b> · As colunas a verde mostram a decisão e os seus critérios. Qualidade é independente da decisão. O asterisco indica uma estimativa proporcional aos critérios disponíveis do Piotroski F-Score. A coluna Técnica mostra o estado de 0 a 9. Clica no número para ver os pontos obtidos e o que falta para chegar a 9. Os limites de decisão abaixo referem-se à pontuação técnica.<br><b>Venda</b> ≤ −3　 <b>Manter</b> −2 a 2　 <b>Compra</b> ≥ 3　 <b>Compra forte</b> ≥ 7 com confirmação dos analistas.</div>
 <details id=dados><summary id=resDados></summary><div id=listaDados></div></details>
 <label><input type=checkbox id=verCapital> Mostrar capitalização em milhares de milhões de USD</label>　<button id=filtrarWatch hidden>Aplicar filtros à Watch List</button> <button id=abrirSetor hidden></button> <span id=infoCap></span><div id=tab></div><div id=det></div>
 <script>const D=__RESUMO__;const $=i=>document.getElementById(i),e=x=>String(x??'—').replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),pc=x=>x==null?'—':`<span class=${x>=0?'p':'n'}>${x.toFixed(1)}%</span>`;
@@ -1208,6 +1284,50 @@ function painel14(a){
  <small>FR compara o retorno ajustado da ação com o SPY em datas comuns, em moedas locais, sem conversão cambial. Referência · ${e(a.refFR)}. O ADX mede a intensidade da tendência, sem indicar a direção. O máximo usa 252 sessões. Estes indicadores não alteram os pontos.</small>
  ${a.alertaFX?'<p>'+e(a.alertaFX)+'</p>':''}${a.serie?'<button id="verHist14">Histórico desta pontuação</button>':''}</section>`
 }
+function resumo17(a){
+ const total=estadoAcao(a), falta=9-total, bruto=a.pontos;
+ const sinais=a.ind.map(x=>x[2]);
+ const nomes=['EMA20','PPO','MACD','Momento','RSI','Estocástico','OBV'];
+ const causas=['Preço ≤ EMA20','PPO ≤ 0','MACD ≤ linha de sinal','Preço não superou o de há 10 sessões',
+ sinais[4]===0?'RSI entre 45 e 50':Number(a.rsiAtual??a.ind[4][1])>70?'RSI acima de 70':'RSI abaixo de 45',
+ sinais[5]===0?'%K acima de 80':'%K ≤ %D','OBV sem subida em 20 sessões'];
+ const itens=sinais.map((v,i)=>[nomes[i],v,causas[i],1]);
+ itens.push(['Tendência',({Alta:2,Baixa:-2,Lateral:0})[a.tendencia],a.tendencia==='Baixa'?'Preço < SMA50 < SMA200':'Sem alinhamento de alta',2],
+ ['Formação',a.pontosFormacao,a.formacao,2]);
+ const bons=itens.filter(x=>x[1]>0),outros=itens.filter(x=>x[1]<=0);
+ const soma=bons.reduce((n,x)=>n+x[1],0);
+ const perda=soma-bruto;
+ const pt=n=>n===1?'1 ponto':n+' pontos';
+ const resumo=falta===0?'Máximo atingido':(falta===1?'Falta ':'Faltam ')+pt(falta)+' para 9';
+ const extras=bruto<0?'O estado parte de 0. Para chegar a 9, o saldo técnico precisa de subir '+pt(9-bruto)+'.':bruto>9?'O estado apresentado tem o limite de 9.':'';
+ $('resumo17').innerHTML=`<h2 id="tit17">${e(a.t)} · ${total}/9</h2><b>${resumo}</b>
+ <p class="saldo17">Ganhos +${soma} &nbsp;−&nbsp; penalizações ${perda} &nbsp;=&nbsp; <strong>${bruto}</strong> pontos técnicos</p>
+ ${extras?'<small>'+extras+'</small>':''}
+ ${bons.length?'<h3>Pontos obtidos</h3><div class="bons17">'+bons.map(([k,v])=>'<span>'+k+' +'+v+'</span>').join('')+'</div>':''}
+ ${outros.length?'<h3>'+(falta?'O que limita a pontuação':'Restantes critérios')+'</h3>'+outros.map(([k,v,m,max])=>`<div class="linha17"><b>${k}</b><span>${e(m)}</span><strong class="${v<0?'n':''}">${v<0?'−'+(-v):'0'}</strong></div>`).join(''):''}
+ ${falta?'<small>Um indicador favorável vale +1. A tendência e a formação de alta valem +2 cada. Passar de −1 para +1 recupera 2 pontos.</small>':''}`;
+ $('pontos17').showModal()
+}
+function botao18(a){
+ const f=a.piotro;
+ return '<button class="f18" title="Ver os nove critérios de Piotroski">'+(!f?.n?'—':f.n===9?String(f.total):a.fscore.toFixed(1).replace('.',',')+'*<small>'+f.total+'/'+f.n+'</small>')+'</button>'
+}
+function detalhe18(a){
+ const f=a.piotro;
+ const nomes=['Rentabilidade do ativo (ROA) positiva','Fluxo operacional / ativo inicial positivo','ROA superior ao anterior','Fluxo operacional / ativo inicial superior ao ROA','Dívida de longo prazo / ativo médio inferior ao anterior','Liquidez corrente superior à anterior','Sem emissão de ações ordinárias','Margem bruta superior à anterior','Rotação do ativo superior à anterior'];
+ const linhas=nomes.map((nome,j)=>{
+  const ok=f?.sinais[j], [x,y]=f?.valores[j]||[];
+  const fmt=v=>[5,8].includes(j)?v.toFixed(3).replace('.',','):num(100*v)+'%';
+  const motivo=ok==null?'Sem dados':j===6?(ok?'Sem emissão':'Houve emissão'):fmt(x)+' '+(x===y?'=':x>y?'&gt;':'&lt;')+' '+fmt(y);
+  return `<div class="linha17"><b>${nome}</b><span>${motivo}</span><strong class="${ok==null?'':ok?'p':'n'}">${ok==null?'—':ok?'+1':'0'}</strong></div>`
+ });
+ $('resumo17').innerHTML=`<h2 id="tit17">${e(a.t)} · ${f?.n===9?'Piotroski F-Score':'Qualidade estimada'}</h2>
+ <b>${f?.n?f.total+' de '+f.n+' critérios cumpridos · '+(f.n===9?f.total:a.fscore.toFixed(1).replace('.',',')+'*')+'/9':'Sem critérios avaliáveis'}</b>
+ <p>${D.demo?'Dados fictícios':'Yahoo Finance'}${f?.data?' · Exercício terminado em '+e(f.data):''}</p>
+ ${f?.n&&f.n<9?'<p>* '+f.total+' ÷ '+f.n+' × 9. Os critérios sem dados ficam de fora. Com poucos critérios, a estimativa é menos comparável ao F-Score completo.</p>':''}
+ ${linhas.join('')}<small>Dados anuais. Para o ROA usa-se o resultado antes de itens extraordinários ou, por aproximação, o das operações continuadas ou o líquido. Emissões avaliadas pelos fluxos de financiamento. A qualidade não altera a decisão.</small>`;
+ $('pontos17').showModal()
+}
 function abrirHist14(a){
  const grupo=a.pontos<=-3?'≤ −3':a.pontos<=2?'−2 a 2':a.pontos>=10?'≥ 10':String(a.pontos);
  const pc14=v=>num(v*100)+'%';
@@ -1228,7 +1348,7 @@ function qualidade14(){
  $('qConteudo').innerHTML='<div class="grid14">'+metricas.map(([k,n])=>'<div><small>'+k+'</small><strong>'+n.toLocaleString('pt-PT')+'</strong></div>').join('')+'</div><p>Os sinais exigem pelo menos 210 sessões e indicadores válidos. As cotações em cache ou anteriores à referência da mesma bolsa ficam fora dos sinais e alertas. Um feriado local pode afetar a comparação. As contagens excluem pesquisas externas.</p>'+
  pend.map(a=>'<div><b>'+e(a.t)+'</b> · '+e(a.data)+' · '+e(a.problema||a.alertaFX)+'</div>').join('')+
  (D.avisos||[]).map(s=>'<p>'+e(s)+'</p>').join('')+
- '<small>Versão 16 · As estatísticas históricas são fixas. O arquivo local regista cada execução bem-sucedida.</small>';
+ '<small>Versão 18 · As estatísticas históricas são fixas. O arquivo local regista cada execução bem-sucedida.</small>';
 }
 qualidade14();
 
@@ -1472,7 +1592,7 @@ const colunas=[
  // Identificação & Ranking
  ['pos','# setor','num'],['t','Ação','texto'],['setor','Setor','cat'],['capGrupo','Capitalização','cat'],
  // Sinal & Horizonte
- ['decisao','Decisão','cat'],['prazo','Prazo','cat'],['pontos','Pontos','num'],['tendencia','Tendência','cat'],['formacao','Formação','cat'],
+ ['decisao','Decisão','cat'],['prazo','Prazo','cat'],['pontos','Técnica (0–9)','num'],['fscore','Qualidade (0–9)','num'],['tendencia','Tendência','cat'],['formacao','Formação','cat'],
  // Preço, Alvo & Avaliação
  ['preco','Preço','num'],['alvo','Alvo','num'],['potencial','Potencial de lucro (%)','num'],['avaliacao','Avaliação','cat'],['rr','G/R','num'],
  // Risco & Liquidez
@@ -1539,7 +1659,7 @@ function cabecalhos(){
   const seta=i<0?'↕':(criterios[i].d===1?'↑':'↓')+(i+1);
   return `<button type="button" class="ordenar" data-chave="${k}" title="Ordenar por ${nome} · clicar de novo para inverter">${nome} <b>${seta}</b></button>`
  };
- return ['pos','t','decisao','pontos','tendencia','formacao','apoio','rr','potencial','capGrupo','preco','alvo','fin','avaliacao','atrPct','ajustado','volume','fr3','rent','supera'].map(k=>'<th>'+botao(k)+(k==='rent'?seletor15():k==='decisao'?'<br>'+botao('prazo'):k==='apoio'?'<small>Compra + Compra forte</small>':k==='volume'?'<br>'+botao('varVol')+'<small>vs. 10 sessões</small>':'')+'</th>').join('')
+ return ['pos','t','decisao','pontos','fscore','tendencia','formacao','apoio','rr','potencial','capGrupo','preco','alvo','fin','avaliacao','atrPct','ajustado','volume','fr3','rent','supera'].map(k=>'<th>'+botao(k)+(k==='rent'?seletor15():k==='decisao'?'<br>'+botao('prazo'):k==='apoio'?'<small>Compra + Compra forte</small>':k==='volume'?'<br>'+botao('varVol')+'<small>vs. 10 sessões</small>':'')+'</th>').join('')
 }
 function cumpre(a){
  return condicoes.every(({k,de,ate})=>{
@@ -1655,7 +1775,7 @@ function csvTabela(linhas){
  const sim=x=>x?'Sim':'Não';
  const cab=['Watch List','Posição no setor','Variação diária da posição','Símbolo','Empresa','Lista fixa','Índice','Decisão','Prazo','Compra + Compra forte (%)','Opinião mais votada',
  ...D.meses.flatMap(m=>nomesVotos.map(n=>m+' · '+n)),
- 'Potencial de lucro (%)','Avaliação','Upside consenso (%)','Capitalização','Ganho/risco','ATR 14 (%)','Potencial em ATR','Data do volume','Volume diário','Média das 10 sessões anteriores','Variação do volume (%)','Volume diário médio (20 sessões)','Montante médio diário (20 sessões)','Setor','Situação financeira','Receitas · variação homóloga (%)','Alertas financeiros','Pontos','Pontos técnicos originais','Preço','Moeda','Alvo','Origem do alvo','Formação','Tendência','YTD (%)','Supera setor','Capitalização (USD)','Fonte da capitalização','FR 1M (p.p.)','FR 3M (p.p.)','FR 6M (p.p.)','Data FR','ADX 14','Máximo 52 semanas','Distância ao máximo (%)','Sessão','Qualidade','Aviso cambial',...chaves15.filter(k=>k!=='ytd').map(k=>'Rentabilidade '+prazos15[k]+' (%)'),...['a1','a3','a5','a10'].map(k=>'CAGR '+prazos15[k]+' (%)')];
+ 'Potencial de lucro (%)','Avaliação','Upside consenso (%)','Capitalização','Ganho/risco','ATR 14 (%)','Potencial em ATR','Data do volume','Volume diário','Média das 10 sessões anteriores','Variação do volume (%)','Volume diário médio (20 sessões)','Montante médio diário (20 sessões)','Setor','Situação financeira','Receitas · variação homóloga (%)','Alertas financeiros','Técnica','Qualidade (0–9)','Piotroski obtidos','Avaliados','Fim do exercício','Pontos técnicos originais','Preço','Moeda','Alvo','Origem do alvo','Formação','Tendência','YTD (%)','Supera setor','Capitalização (USD)','Fonte da capitalização','FR 1M (p.p.)','FR 3M (p.p.)','FR 6M (p.p.)','Data FR','ADX 14','Máximo 52 semanas','Distância ao máximo (%)','Sessão','Qualidade','Aviso cambial',...chaves15.filter(k=>k!=='ytd').map(k=>'Rentabilidade '+prazos15[k]+' (%)'),...['a1','a3','a5','a10'].map(k=>'CAGR '+prazos15[k]+' (%)')];
  function celula(x){
   if(x==null)return '';
   if(typeof x==='number')return Number.isFinite(x)?String(x).replace('.',','):'';
@@ -1671,7 +1791,7 @@ function csvTabela(linhas){
   const lider=a.votos?nomesVotos.filter((n,i)=>a.votos[i]===Math.max(...a.votos)).join(' / '):'';
   return linha([sim(watch.has(a.t)),a.pos,dif,a.t,a.nome,sim(a.lista),a.origemIndice?(typeof a.origemIndice==='number'?'S&P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':String(a.origemIndice)):'',a.decisao,a.prazo,percentual(a.apoio),lider,
     ...(a.anterior||Array(5).fill(null)),...(a.votos||Array(5).fill(null)),
-    a.potencial,a.avaliacao,a.upsideAnalistas,a.capGrupo,a.rr,a.atrPct,a.ajustado,a.dataVol,a.volume,a.baseVol,a.varVol,a.vol20,a.valor20,setoresPT[a.setor],a.fin.estado,percentual(a.fin.vendas),a.fin.riscos.length,estadoAcao(a),a.pontos,a.preco,a.moeda,a.alvo,a.origem,a.formacao,a.tendencia,a.ytd,a.supera==null?null:sim(a.supera),a.capUSD,a.fonteCap,a.fr1,a.fr3,a.fr6,a.refFR,a.adx,a.max52,a.dist52,a.data,a.problema||"OK",a.alertaFX,...chaves15.filter(k=>k!=='ytd').map(k=>valor15(a,k)),...['a1','a3','a5','a10'].map(k=>a.ret15?.[k]?.[3])])
+    a.potencial,a.avaliacao,a.upsideAnalistas,a.capGrupo,a.rr,a.atrPct,a.ajustado,a.dataVol,a.volume,a.baseVol,a.varVol,a.vol20,a.valor20,setoresPT[a.setor],a.fin.estado,percentual(a.fin.vendas),a.fin.riscos.length,estadoAcao(a),a.fscore??null,a.piotro?.total??null,a.piotro?.n??null,a.piotro?.data??null,a.pontos,a.preco,a.moeda,a.alvo,a.origem,a.formacao,a.tendencia,a.ytd,a.supera==null?null:sim(a.supera),a.capUSD,a.fonteCap,a.fr1,a.fr3,a.fr6,a.refFR,a.adx,a.max52,a.dist52,a.data,a.problema||"OK",a.alertaFX,...chaves15.filter(k=>k!=='ytd').map(k=>valor15(a,k)),...['a1','a3','a5','a10'].map(k=>a.ret15?.[k]?.[3])])
  });
  return String.fromCharCode(65279)+[linha(cab),...linhasTexto].join(String.fromCharCode(13,10))
 }
@@ -1728,7 +1848,7 @@ function render(){
  $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compra forte, compra e lista fixa',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length+(emWatch&&usarFiltrosWatch?' de '+D.acoes.filter(a=>watch.has(a.t)).length:'');
  if($('det').dataset)$('det').dataset.ativo='';
  $('det').innerHTML='';
- $('tab').innerHTML=l.length?'<table><colgroup><col style="width:1.908000%"><col style="width:3.816000%"><col style="width:7.722857%"><col style="width:5.360572%"><col style="width:3.452572%"><col style="width:4.815429%"><col style="width:5.905714%"><col style="width:7.086857%"><col style="width:3.361715%"><col style="width:4.633714%"><col style="width:4.815429%"><col style="width:4.270285%"><col style="width:4.270285%"><col style="width:6.541714%"><col style="width:5.814857%"><col style="width:3.816000%"><col style="width:4.179428%"><col style="width:5.360572%"><col style="width:4.600000%"><col style="width:4.270285%"><col style="width:3.997714%"></colgroup><thead><tr><th>☑</th>'+cabecalhos()+'</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):a.externa?' · Yahoo Finance':a.adicional?' · Análise adicional':' · Lista fixa'}</small>${a.externa?'<small>Externa · '+e(a.data)+'</small>':''}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${a.problema?'<small class=n>'+e(a.problema)+' · '+e(a.data)+'</small>':''}${prazo(a)}<td>${a.serie?'<button class="p14" title="Ver pontuação técnica e histórico">'+estadoAcao(a)+'</button>':'—'}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${e(a.formacao)} ${a.serie?'<small>'+pts(a.pontosFormacao)+' pts</small>':''}<td>${barras(a)}<td>${num(a.rr)}<td>${pct(a.potencial)}<td class="campoCap">${capital(a)}<td>${num(a.preco)} ${a.moeda}<td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${a.avaliacao==='Subvalorizada'?'Subvaloriz.':e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${volumeDiario(a)}<td>${pp14(a.fr3)}<td>${cel15(a)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?(watch.size?'Nenhuma ação marcada corresponde aos filtros. Usa «Limpar filtros» para ver a lista completa.':'Marca uma ação em Todas as ações para a veres aqui.'):'Sem resultados.';
+ $('tab').innerHTML=l.length?'<table><colgroup><col style="width:1.810692%"><col style="width:3.621384%"><col style="width:7.328991%"><col style="width:5.087183%"><col style="width:3.276491%"><col style="width:5.100000%"><col style="width:4.569842%"><col style="width:5.604523%"><col style="width:6.725427%"><col style="width:3.190268%"><col style="width:4.397395%"><col style="width:4.569842%"><col style="width:4.052500%"><col style="width:4.052500%"><col style="width:6.208087%"><col style="width:5.518299%"><col style="width:3.621384%"><col style="width:3.966277%"><col style="width:5.087183%"><col style="width:4.365400%"><col style="width:4.052500%"><col style="width:3.793831%"></colgroup><thead><tr><th>☑</th>'+cabecalhos()+'</tr></thead><tbody>'+l.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):a.externa?' · Yahoo Finance':a.adicional?' · Análise adicional':' · Lista fixa'}</small>${a.externa?'<small>Externa · '+e(a.data)+'</small>':''}<td><b class="${a.decisao.startsWith('Compra')?'p':''}">${a.decisao}</b>${a.problema?'<small class=n>'+e(a.problema)+' · '+e(a.data)+'</small>':''}${prazo(a)}<td>${a.serie?'<button class="p14" title="Ver pontos obtidos e em falta">'+estadoAcao(a)+'</button>':'—'}<td>${botao18(a)}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${e(a.formacao)} ${a.serie?'<small>'+pts(a.pontosFormacao)+' pts</small>':''}<td>${barras(a)}<td>${num(a.rr)}<td>${pct(a.potencial)}<td class="campoCap">${capital(a)}<td>${num(a.preco)} ${a.moeda}<td title="${e(a.origem)}">${num(a.alvo)}<small>${a.alvo?(alvoForm(a)?'Formação':'Máx. 52 sem.'):''}</small><td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${a.avaliacao==='Subvalorizada'?'Subvaloriz.':e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${volumeDiario(a)}<td>${pp14(a.fr3)}<td>${cel15(a)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?(watch.size?'Nenhuma ação marcada corresponde aos filtros. Usa «Limpar filtros» para ver a lista completa.':'Marca uma ação em Todas as ações para a veres aqui.'):'Sem resultados.';
  if(modo==='watch'&&!q){
   for(const t of watch)if(!D.acoes.some(a=>a.t===t)){
    const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>marcar(t,false);$('tab').appendChild(b)
@@ -1747,7 +1867,8 @@ function render(){
   r.onclick=ev=>{
    if(ev.target.closest('td')===check.parentElement)return;
    if(ev.target.closest('.abrir15'))return abrir15(D.acoes.find(a=>a.t===t));
-   if(ev.target.closest('.p14'))return abrirHist14(D.acoes.find(a=>a.t===t));
+   if(ev.target.closest('.f18'))return detalhe18(D.acoes.find(a=>a.t===t));
+   if(ev.target.closest('.p14'))return resumo17(D.acoes.find(a=>a.t===t));
    if(ev.target.closest('.campoFin,.campoCap,.analiseVotos'))ficha(D.acoes.find(a=>a.t===t));else detalhe(t)
   }
  }
@@ -2354,6 +2475,7 @@ def consultar_acao(t):
         a.update(upsideAnalistas=round(u,2),avaliacao="Subvalorizada" if u>=15 else "Sobrevalorizada" if u<=-15 else "Valor justo")
     if moeda in ("GBp","GBX","—"):a["alvoA"]=None
     a["ytd"]=a["ret15"].get("ytd",[None])[0]
+    a.update(qualidade18(empresa,i))
     a["historicoExt"]=a.pop("graf")
     return a
 
@@ -2638,7 +2760,7 @@ def main():
     out = RAIZ/("dashboard_demo.html" if DEMO else "dashboard.html")
     sessao,dataAnterior,rankingAnterior=comparar_sessoes(out,px,acoes)
     if spy is None:sessao,dataAnterior,rankingAnterior=None,None,[]
-    dados.update(versao=16,mercado=mercado(sessao,DEMO) if sessao else None,avisos=avisos,cache=sorted(CACHE))
+    dados.update(versao=18,mercado=mercado(sessao,DEMO) if sessao else None,avisos=avisos,cache=sorted(CACHE))
     def serializar(obj):
         return json.dumps(obj, default=float, separators=(",",":"),allow_nan=False).replace("<","\\u003c")
     calendarios, blocos = {}, []
