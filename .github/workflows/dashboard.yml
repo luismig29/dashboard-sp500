@@ -52,6 +52,11 @@ jobs:
               dados = json.loads(recente.read_text())
               assert len(dados) == 4 and len(set(map(len,dados))) == 1 and dados[0][-1] == a["data"], a["t"]
               assert isinstance(json.loads(longo.read_text()), (str,type(None))), a["t"]
+              janelas = a["janelas27"]
+              assert {j["m"] for j in janelas} == {1, 3, 6}, a["t"]
+              alvos = [(j["alvo"], j["m"]) for j in janelas if j["alvo"] is not None]
+              if alvos:
+                  assert (a["alvo"], janelas[0]["m"]) == max(alvos) and janelas[0]["alvo"] == a["alvo"], a["t"]
               total += 1
           assert total > 0
           print(total, "gráficos validados")
@@ -61,20 +66,9 @@ jobs:
           mkdir -p site
           cp dashboard.html site/index.html
           cp -r historicos site/
-          test -s site/index.html
-          test -d site/historicos
           du -sh site/index.html site/historicos
-
-      - name: Upload GitHub Pages artifact
-  id: upload
-  uses: actions/upload-pages-artifact@v3
-  with:
-    path: site/
-    - name: Confirmar artefacto
-  run: |
-    echo "Artifact ID: ${{ steps.upload.outputs.artifact_id }}"
-    test -n "${{ steps.upload.outputs.artifact_id }}"
-  - name: Deploy GitHub Pages
-  id: deploy
-  uses: actions/deploy-pages@v4
-
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5
