@@ -357,7 +357,7 @@ def salvar_painel(out,html,registos,sessao):
         itens=[{k:a.get(k) for k in chaves} for a in registos]
         stamp=dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         arquivo=LOCAL/"decisoes"/sessao/(stamp+".json.gz")
-        atomico(arquivo,gzip.compress(json.dumps(dict(versao=21,sessao=sessao,gerado=stamp,indices=INDICES_ATIVOS,acoes=itens),default=float,allow_nan=False).encode()))
+        atomico(arquivo,gzip.compress(json.dumps(dict(versao=22,sessao=sessao,gerado=stamp,indices=INDICES_ATIVOS,acoes=itens),default=float,allow_nan=False).encode()))
     atomico(out,html.encode())
 
 def fechar(d,t):
@@ -1269,14 +1269,66 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <dialog id=ficha><form method=dialog><button>Fechar ×</button></form><div id=corpo></div></dialog>
 <h2 id=tit></h2><div class="guia"><span id=referencia></span>　<b class="subiu">↑ Subiu</b>　<b class="desceu">↓ Desceu</b>　= Manteve　— Sem comparação</div><div class="filtros"><div><div id=caps role="group" aria-label="Capitalizações, seleção múltipla"></div><small>Podes combinar várias categorias. Escolhe «Todas» para retirar o filtro.</small></div><label><input type="checkbox" id="minGR1" autocomplete="off"> Ganho/risco &gt; 1</label><label><input type="checkbox" id="minGR15" autocomplete="off"> Ganho/risco ≥ 1,5</label><label><input type="checkbox" id="minGR" autocomplete="off"> Ganho/risco ≥ 2</label>
 <select id=universo aria-label="Índice ou combinação de índices"><option value="msci+ftse100+600" selected>MSCI World (amostra) + FTSE 100 + S&amp;P 600</option><option value="todos">Todos os índices</option><option value="500">S&amp;P 500</option><option value="400">S&amp;P 400</option><option value="600">S&amp;P 600</option><option value="ftse100">FTSE 100</option><option value="msci">MSCI World (proxy)</option><option value="500+ftse100">S&amp;P 500 + FTSE 100</option><option value="500+msci">S&amp;P 500 + MSCI</option><option value="ftse100+msci">FTSE 100 + MSCI</option></select>
-<button id=limpar>Limpar filtros</button><small id=cobertura></small></div>
+<button id=filtrarWatch hidden>Aplicar filtros à Watch List</button> <button id=abrirSetor hidden></button><button id=limpar>Limpar filtros</button><small id=cobertura></small></div>
 <div class="controlo"><button id="exportar" disabled>Exportar CSV</button><div id=prioridades></div><button id=resetOrdem>Ordem inicial</button><details><summary>Filtrar colunas</summary>
 <select id=campoFiltro aria-label="Escolher coluna"></select> <span id=valoresFiltro></span> <button id=aplicarFiltro>Aplicar filtro</button><small id=erroFiltro class=n></small></details></div>
-<div id=ativos></div><small class=instrucoes>Clica nos títulos pela ordem de prioridade. Novo clique inverte a seta. Usa × para remover um critério. As posições e as setas diárias mantêm o ranking do setor.</small>
-<div id=legendaVotos></div><div id=chaveDec><b>Rentab. %</b> · Escolhe o prazo no cabeçalho e clica no valor para comparar. «Supera setor» mantém o YTD.<br><b>FR 3M</b> · Diferença de retorno face ao SPY em pontos percentuais, nas moedas de cotação. O teste histórico está disponível no detalhe da ação.<br><b>Como se decide</b> · As colunas a verde mostram a decisão e os seus critérios. Qualidade é independente da decisão. O asterisco indica uma estimativa proporcional aos critérios disponíveis do Piotroski F-Score. A coluna Técnica mostra o estado de 0 a 9. Clica no número para ver os pontos obtidos e o que falta para chegar a 9. Os limites de decisão abaixo referem-se à pontuação técnica.<br><b>Venda</b> ≤ −3　 <b>Manter</b> −2 a 2　 <b>Compra</b> ≥ 3　 <b>Compra forte</b> ≥ 7 com confirmação dos analistas.</div>
-<details id=dados><summary id=resDados></summary><div id=listaDados></div></details>
-<button id=filtrarWatch hidden>Aplicar filtros à Watch List</button> <button id=abrirSetor hidden></button> <span id=infoCap></span><div id=tab></div><div id=det></div>
+<div id=ativos></div><div id=tab></div><div id=det></div>
 <script>const D=__RESUMO__;const $=i=>document.getElementById(i),e=x=>String(x??'—').replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),pc=x=>x==null?'—':`<span class=${x>=0?'p':'n'}>${x.toFixed(1)}%</span>`;
+function mostrarMercado(x){
+ const zona=$('mercadoVix');
+ if(!x){zona.textContent='Estado global do mercado · Dados do VIX ou S&P 500 indisponíveis';return}
+ const f=z=>z.toFixed(2).replace('.',','),data=x.data.split('-').reverse().join('/');
+ const nivel=['Muito baixo','Baixo','Normal','Elevado','Alto','Muito alto','Extremo','Excecional'][[12,15,20,25,30,40,60].filter(k=>x.v>=k).length];
+ const p=x.pontos,H=p?.hist||[],q=H.at(-1)?.[1],delta=q-H.at(-2)?.[1];
+ const estado=!p?'Pontuação indisponível':q>=85?'Muito favorável':q>=70?'Favorável':q>=55?'Neutro':q>=40?'Desfavorável':q>=20?'Muito desfavorável':'Extremo';
+ const cor=x.atraso||!p?'#596674':q>=70?'#08634d':q>=40?'#895300':'#ae2937';
+ const dia=d=>d.split('-').reverse().join('/');
+ const linha=([nome,ref,a,op,b,max,ok])=>`<div class="regMerc"><span><b>${nome}</b> ${op==='>'?'acima de':'abaixo de'} ${ref}</span><span>${f(a)} ${a>b?'&gt;':a<b?'&lt;':'='} ${f(b)}</span><b style="color:${ok?'#08634d':'#8d453a'}">${ok?max:0} / ${max}</b></div>`;
+ zona.innerHTML=`<style>
+ #mercadoVix .regMerc{display:grid;grid-template-columns:minmax(220px,1fr) minmax(165px,auto) 65px;gap:6px;padding:7px 0;border-bottom:1px solid #e0eaed;font-size:13px;font-variant-numeric:tabular-nums}
+ #mercadoVix .regMerc b:last-child{text-align:right}
+ #mercadoVix summary{font-size:16px;padding:5px 0}
+ #mercadoVix button{padding:4px 9px;font-size:12px;border-radius:7px}
+ #mercadoVix button[aria-pressed=true]{color:white;background:#09685e}
+ #mercadoVix svg{display:block;width:100%;height:80px;touch-action:pan-y}
+ @media(max-width:620px){#mercadoVix .regMerc{grid-template-columns:1fr auto}#mercadoVix .regMerc span:first-child{grid-column:1/-1}}
+ </style>
+ <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap"><b>Estado global do mercado · EUA</b><small>${D.demo?'Simulação':'Yahoo Finance'} · ${data}${x.atraso?' · Dados anteriores à sessão':''}</small></div>
+ <details><summary><strong style="color:${cor}">${estado}${p?' · '+q+'/100':''}</strong> ${p?' · '+(delta>0?'+':'')+delta+' pts':''} <small> · Ver critérios</small></summary>
+ ${p?`<p>Pontos atribuídos na última sessão disponível. Cada condição cumprida recebe a totalidade dos pontos indicados. Os cálculos usam valores sem arredondamento.</p>
+ ${p.linhas.map(linha).join('')}
+ <p><b>Total · ${q}/100</b> · Sessão anterior · ${H.at(-2)[1]}/100</p>
+ <small>0–19 Extremo · 20–39 Muito desfavorável · 40–54 Desfavorável · 55–69 Neutro · 70–84 Favorável · 85–100 Muito favorável</small>`:'<p>Histórico comum insuficiente ou dados em falta para o S&P 500, Nasdaq-100, VIX ou VXN.</p>'}
+ <p>Indicador informativo do mercado dos EUA. Não altera as decisões das ações. SMA é a média móvel simples nas últimas sessões indicadas.</p>
+ <p>VIX ${f(x.v)} · ${nivel} · ${x.r>0?'+':''}${f(x.r)}% · SMA20 ${f(x.media)} · S&P 500 ${f(x.sp)} · SMA50 ${f(x.curta)} · SMA200 ${f(x.longa)}</p>
+ <p>Volatilidade estimada do S&P 500 · ±${f(x.v/Math.sqrt(252))}% por sessão · ±${f(x.v*Math.sqrt(30/365))}% em 30 dias. Um desvio-padrão, sem garantia de limites.</p>
+ <small>O sino compara as duas últimas sessões do VIX. Assinala subidas acima de 20, 25, 30 e 40, regresso abaixo de 20, cruzamentos da SMA20, subidas superiores a 15% e quedas superiores a 10% com fecho anterior acima de 30.</small></details>
+ ${p?`<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><small style="margin-right:auto" id=leituraMerc></small><small>Sessões</small>${[30,90,365].map(k=>'<button type="button" id="perMerc'+k+'">'+k+'</button>').join('')}</div>
+ <div style="display:flex;align-items:stretch;gap:8px"><small style="display:flex;flex-direction:column;justify-content:space-between;text-align:right"><span>100</span><span>50</span><span>0</span></small><div id=grafMerc style="flex:1;min-width:0;cursor:crosshair" tabindex="0" aria-label="Evolução da pontuação. Use as setas esquerda e direita para consultar as sessões."></div></div>
+ <small id=datasMerc style="display:flex;justify-content:space-between;margin-left:29px"></small>`:''}`;
+ if(p){
+  function desenhar(k){
+   const g=$('grafMerc'),h=H.slice(-k),last=h.length-1,X=i=>1000*i/last,Y=i=>104-h[i][1];
+   for(const j of [30,90,365])$('perMerc'+j).setAttribute('aria-pressed',String(j===k));
+   const pts=h.map((_,i)=>X(i)+','+Y(i)).join(' ');
+   g.innerHTML=`<svg viewBox="0 0 1000 108" preserveAspectRatio="none" aria-hidden="true"><path d="M0 4H1000 M0 54H1000 M0 104H1000" stroke="#c7dadd" stroke-dasharray="4 4"/><polygon points="0,104 ${pts} 1000,104" fill="#0f8877" opacity=".09"/><polyline points="${pts}" fill="none" stroke="#08786d" stroke-width="1.7" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><line id=cursorMerc y1="0" y2="108" stroke="#245776" vector-effect="non-scaling-stroke"/></svg>`;
+   $('datasMerc').innerHTML='<span>'+dia(h[0][0])+'</span><span>'+h.length+' sessões</span><span>'+dia(h[last][0])+'</span>';
+   let i=last;
+   function apontar(j){
+    i=Math.max(0,Math.min(last,j));
+    for(const a of ['x1','x2'])$('cursorMerc').setAttribute(a,X(i));
+    $('leituraMerc').textContent=dia(h[i][0])+' · '+h[i][1]+'/100';
+   }
+   g.onpointerdown=g.onpointermove=ev=>{const r=g.getBoundingClientRect();apontar(Math.round(last*(ev.clientX-r.left)/r.width))};
+   g.onpointerleave=ev=>{if(ev.pointerType==='mouse')apontar(last)};
+   g.onkeydown=ev=>{if(['ArrowLeft','ArrowRight'].includes(ev.key)){ev.preventDefault();apontar(i+(ev.key==='ArrowLeft'?-1:1))}};
+   apontar(last)
+  }
+  for(const k of [30,90,365])$('perMerc'+k).onclick=()=>desenhar(k);
+  desenhar(30)
+ }
+}
+mostrarMercado(D.mercado);
 function fmtYtd(x,unidade='%'){
  if(!Number.isFinite(x))return '—';
  return `<b class="${x<0?'n':x>0?'p':''}">${x>0?'+':''}${x.toFixed(2).replace('.',',')}${unidade}</b>`
@@ -1295,7 +1347,6 @@ $('watch').onclick=()=>{D.pedido='watch'};
 
 $('tit').textContent='A carregar ações…';
 </script><script>Object.assign(D,__DADOS__);
-if(typeof mostrarMercado==='function'&&D.mercado!==undefined)mostrarMercado(D.mercado);
 const ensaio14=[[5, "≤ −3", 639182, 0.001569536668417305, 0.001223323965321432, 0.5118151011761908, 0.001935535628505534, -0.0003659989600882289, 0.488884230156669, -0.03742728576299991, -0.7153107502882552], [5, "−2 a 2", 340400, 3.78772343999402e-05, 4.76978693619845e-06, 0.5000411280846063, 0.0008489479133338524, -0.0008110706789339122, 0.4811339600470035, -0.03560808523283032, -0.7038257364334244], [5, "3", 123815, 0.0001837780577209116, -5.40292767202688e-05, 0.4993821427129185, 0.0007088934854306999, -0.0005251154277097881, 0.4815248556313855, -0.03466128396536908, -0.6577541329914067], [5, "4", 92433, -0.0005641347213859402, -0.0007189266874612077, 0.4924539937035474, 0.0003714215798719234, -0.0009355563012578635, 0.4792011511040429, -0.03483226435935551, -0.5832008739627925], [5, "5", 147269, -5.909257086420026e-05, -0.0003373114027350743, 0.4963570065662156, 0.0006036989334690337, -0.000662791504333234, 0.479612138331896, -0.03421476107327887, -0.4818495764489202], [5, "6", 116977, -0.001185968825975588, -0.0005279962400894789, 0.4938064747770929, -0.0002286330098018899, -0.0009573358161736984, 0.4843088812330629, -0.0336745316631127, -0.765380098113451], [5, "7", 106082, -0.000740100837240053, -0.0006381054147777121, 0.4932316509869724, 0.000582921696455893, -0.001323022533695946, 0.4772345921079919, -0.0336010853691879, -0.5498397302648601], [5, "8", 68668, -0.0006021606073579767, -0.0004727073915182789, 0.493839925438341, -0.0002650520626141656, -0.0003371085447438108, 0.4871119007397914, -0.03038774465726542, -0.5430312301824771], [5, "9", 40992, -0.0004064959895568132, -0.0006276719740632153, 0.4926814988290398, 0.0007566071283751853, -0.001163103117931998, 0.4730191256830601, -0.03192936428730798, -0.5430312301824771], [5, "≥ 10", 23364, -0.0009965433084849675, -0.0003144211264560215, 0.4960195172059579, 0.0003484728404605456, -0.001345016148945513, 0.4744478685156651, -0.02903810731492127, -0.5430312301824771], [10, "≤ −3", 634456, 0.003827301201093371, 0.002996497938241083, 0.5202724854048193, 0.004559128401981498, -0.0007318272008881274, 0.4835055543646841, -0.06092310631309614, -0.7153107502882552], [10, "−2 a 2", 339112, 0.001450828798546345, 0.0009508907969751901, 0.5062516218830357, 0.003021295776066221, -0.001570466977519876, 0.4748578640685083, -0.05930304123017126, -0.7209000983864637], [10, "3", 123442, 0.001270371684695565, 0.0003485655862965897, 0.5020819494175403, 0.002947890929302548, -0.001677519244606983, 0.4719139352894477, -0.05740107111169985, -0.7176972337862142], [10, "4", 92316, 0.001244315384254181, -2.775580188463245e-05, 0.4996858616057888, 0.002450924827396104, -0.001206609443141923, 0.4750205814810001, -0.05741749453512574, -0.746277852949353], [10, "5", 146850, 0.0005797079724064603, -0.000268886890466391, 0.498106911814777, 0.002491152511622192, -0.001911444539215732, 0.4713040517534899, -0.05670592259299396, -0.7259138676859255], [10, "6", 116870, 0.0001983421246830743, 0.0001607482954171235, 0.5014374946521777, 0.00177776472356303, -0.001579422598879956, 0.4788055103961667, -0.05519106676898626, -0.793623158850038], [10, "7", 105818, -0.0003245046437409517, -0.0009995002498749406, 0.4929029087678845, 0.002311354827901879, -0.002635859471642831, 0.4685970250807991, -0.05558023099772773, -0.6021492444910601], [10, "8", 68625, 0.0004375637616660357, 0.0002704080390598662, 0.5019453551912568, 0.001209318072755561, -0.000771754311089525, 0.479431693989071, -0.05017077791651812, -0.5430312301824771], [10, "9", 40905, 0.0002309735609468413, -0.0004195569467349003, 0.4970052560811637, 0.002308096015302422, -0.002077122454355581, 0.4697958684757365, -0.05276342036146946, -0.5430312301824771], [10, "≥ 10", 23353, 0.001133900684670754, 0.001452371682050257, 0.5129105468248191, 0.001416193639675925, -0.0002822929550051708, 0.49227080032544, -0.04697233032026583, -0.5430312301824771], [20, "≤ −3", 628146, 0.01040674774893601, 0.006414465340580544, 0.5286955580390547, 0.01061450240910554, -0.0002077546601695234, 0.4782789351520188, -0.09320789975210142, -0.7394206118479688], [20, "−2 a 2", 335469, 0.005775625547595261, 0.002321078562615764, 0.5105121486635129, 0.008856032824521866, -0.003080407276926604, 0.4662308588871103, -0.09098091627175688, -0.7430760347254664], [20, "3", 122396, 0.002858854116320976, -0.0004228552638105842, 0.498129023824308, 0.00696081385389793, -0.004101959737576954, 0.4614611588614007, -0.08923369593898614, -0.7459609153534695], [20, "4", 91633, 0.003125949216729716, 0.0002159385290982918, 0.5011185926467538, 0.007179509896520035, -0.00405356067979032, 0.4607728656706645, -0.08891995947372243, -0.7958597616417061], [20, "5", 145828, 0.001207882413699017, -0.001792317127608467, 0.4912842526812409, 0.005704154216668319, -0.004496271802969303, 0.4577035960172258, -0.08839903586943164, -0.7463514640107821], [20, "6", 116106, 0.002102896940663783, 0.0001182064829611251, 0.5005942845330991, 0.00598179568064193, -0.003878898739978147, 0.4626634282466022, -0.08550960043931242, -0.812121027789602], [20, "7", 105244, 0.0003186769622323176, -0.00217669566184836, 0.488873474972445, 0.005465598595039229, -0.005146921632806912, 0.4543821975599559, -0.0863079137681084, -0.7419971633361864], [20, "8", 68127, 0.002599552216581062, 0.001507696326245922, 0.5081392105919826, 0.005649404597853948, -0.003049852381272884, 0.4675238892069223, -0.07837890926829323, -0.6045005104905261], [20, "9", 40712, 0.0006668646804794562, -0.001003125166155416, 0.4942277461190804, 0.005267908887107457, -0.004601044206628001, 0.4551237964236589, -0.08204201979356562, -0.6045005104905261], [20, "≥ 10", 23222, 0.003549562798086992, 0.003734548834073981, 0.5204116785806563, 0.005603841943011451, -0.002054279144924458, 0.4805356989062096, -0.07327844693911165, -0.5430312301824771], [60, "≤ −3", 605266, 0.03217393665894885, 0.02173851425460782, 0.555347566194037, 0.03557577743308685, -0.003401840774138003, 0.4673647619393787, -0.1681836491860449, -0.8595509442087282], [60, "−2 a 2", 323882, 0.0197672976952061, 0.01114135830225615, 0.5294983975645451, 0.03002041091627676, -0.01025311322107066, 0.4470825794579507, -0.1649386442303345, -0.839745633081442], [60, "3", 118223, 0.01506229749400042, 0.006448208496095287, 0.5170652072777717, 0.0288464118672404, -0.01378411437323998, 0.4340695127005743, -0.163038465308526, -0.8152380897885277], [60, "4", 88242, 0.01080336022801506, 0.00131891104337023, 0.5033884091475714, 0.0263158146719112, -0.01551245444389614, 0.4307245982638653, -0.165869523529415, -0.8426574224802568], [60, "5", 140748, 0.01322341583745332, 0.00326480775395388, 0.5090019041123142, 0.0281494416813407, -0.01492602584388739, 0.4279989768948759, -0.161135288289981, -0.8038095292590913], [60, "6", 112475, 0.01246930425284352, 0.003477294054973434, 0.5095265614581018, 0.02652573557477299, -0.01405643132192948, 0.4290375639030896, -0.158783702996254, -0.812121027789602], [60, "7", 101170, 0.01180648669016572, 0.002910577160410432, 0.5086685776415933, 0.02760857695671608, -0.01580209026655036, 0.4247899574972818, -0.1570784463224597, -0.8343429643403657], [60, "8", 66173, 0.01111900103391037, 0.004500897950910687, 0.5139256192102519, 0.02640117581993979, -0.01528217478602942, 0.424312030586493, -0.1461853384014595, -0.7419237629614901], [60, "9", 38998, 0.01041848554253771, 0.00420958668333149, 0.5122570388225037, 0.02786996437029406, -0.01745147882775635, 0.419252269347146, -0.1494675594925668, -0.8038095292590913], [60, "≥ 10", 22543, 0.0126890389651773, 0.007030363076691915, 0.5240651199929025, 0.02671179132294785, -0.01402275235777056, 0.4295346670806902, -0.1362605310261085, -0.6896231377051922]];
 const pp14=v=>Number.isFinite(v)?'<b class="'+(v<0?'n':'p')+'">'+(v>0?'+':'')+num(v)+'</b>':'—';
 function painel14(a){
@@ -1368,7 +1419,7 @@ function qualidade14(){
  $('qConteudo').innerHTML='<div class="grid14">'+metricas.map(([k,n])=>'<div><small>'+k+'</small><strong>'+n.toLocaleString('pt-PT')+'</strong></div>').join('')+'</div><p>Os sinais exigem pelo menos 210 sessões e indicadores válidos. As cotações em cache ou anteriores à referência da mesma bolsa ficam fora dos sinais e alertas. Um feriado local pode afetar a comparação. As contagens excluem pesquisas externas.</p>'+
  pend.map(a=>'<div><b>'+e(a.t)+'</b> · '+e(a.data)+' · '+e(a.problema||a.alertaFX)+'</div>').join('')+
  (D.avisos||[]).map(s=>'<p>'+e(s)+'</p>').join('')+
- '<small>Versão 21 · As estatísticas históricas são fixas. O arquivo local regista cada execução bem-sucedida.</small>';
+ '<small>Versão 22 · As estatísticas históricas são fixas. O arquivo local regista cada execução bem-sucedida.</small>';
 }
 qualidade14();
 
@@ -1530,7 +1581,7 @@ function ficha(a){
 }
 const coresVotos=['#16c59a','#a7c182','#f1cb54','#ff9351','#ff646c'];
 const nomesVotos=['Compra forte','Compra','Manter','Venda','Venda forte'];
-$('legendaVotos').innerHTML='<b>Analistas</b>'+nomesVotos.map((nome,i)=>'<span><i style="background:'+coresVotos[i]+'"></i>'+nome+'</span>').join('');
+
 function barras(a){
  const pares=[a.anterior,a.votos];
  const totais=pares.map(v=>v?v.reduce((s,n)=>s+n,0):0);
@@ -1770,7 +1821,7 @@ function passa(a,ignorarCap=false){
 function capital(a,detalhada=false){
  const nome=a.capGrupo;
  if(!nome)return detalhada?e(a.fonteCap):'<span title="'+e(a.fonteCap)+'">Sem dados</span>';
- if(!detalhada)return `<span title="${num(a.capUSD/1e9)} mil M USD · ${e(a.fonteCap)}" class="cap cat${caps.indexOf(nome)}">${nome}</span>`;
+ if(!detalhada)return `<span title="Capitalização: ${num(a.capUSD/1e9)} mil milhões de USD · ${e(a.fonteCap)}" class="cap cat${caps.indexOf(nome)}">${nome}</span>`;
  return `<span class="cap cat${caps.indexOf(nome)}">${nome}</span><small>${num(a.capUSD/1e9)} mil M USD · ${e(a.fonteCap)}</small><small>${a.posCap?'N.º '+a.posCap+' no setor e dimensão':''}</small>`
 }
 function volumeDiario(a,detalhe=false){
@@ -1857,17 +1908,10 @@ $('exportar').onclick=()=>{
  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
 };
 let setorInteiro=false;
+
+
 $('abrirSetor').onclick=()=>{setorInteiro=!setorInteiro;render()};
 function pts(x){return x==null?'—':x>0?'+'+x:String(x)}
-function cobertura(l){
- const campos={'Preço':a=>a.preco,'Decisão técnica':a=>a.pontos,'Capitalização':a=>a.capGrupo,'Alvo técnico':a=>a.alvo,'Ganho/risco':a=>a.rr,'Volume diário':a=>a.volume,'Variação do volume':a=>a.varVol,'Receitas':a=>a.fin?.receita,'Lucro':a=>a.fin?.lucro,'Votos dos analistas':a=>a.apoio,'Alvo dos analistas':a=>a.alvoA,'YTD':a=>a.ytd};
- $('resDados').textContent='Cobertura dos dados · '+l.filter(a=>a.capGrupo).length+' de '+l.length+' com capitalização na tabela';
- $('listaDados').innerHTML=Object.entries(campos).map(([k,f])=>{
- const faltam=l.filter(a=>f(a)==null);
- const titulo=e(k)+' · '+(l.length-faltam.length)+'/'+l.length;
- return faltam.length?'<details><summary>'+titulo+'</summary>'+faltam.map(a=>e(a.t)).join(', ')+'</details>':'<div>'+titulo+'</div>'
- }).join('');
-}
 function render(){
  pintarCriterios();
 
@@ -1889,8 +1933,8 @@ function render(){
   b.textContent=b.nomeCap+' · '+(total.length+(total===alvo?0:alvo.filter(a=>a.lista&&!total.includes(a)).length))
  }
  const l=base.filter(a=>q||livre||passa(a)).sort((a,b)=>(q?Number(b.t===q)-Number(a.t===q):0)||compararVista(a,b));
- cobertura(l);
- $('infoCap').textContent=livre?'Lista completa · filtros suspensos':q?'Pesquisa em todas as ações · filtros suspensos':(emSetor&&!setorInteiro?'Até 10 compras e lista fixa. ':'')+(!capsAtivas.size?'':[...capsAtivas].join(' + ')+' · '+l.length+' nesta vista de '+D.acoes.filter(incluirCap).length+' no total.');
+
+
 
  linhasCSV=l;
  $('exportar').disabled=!l.length;
@@ -2334,64 +2378,15 @@ function lerAvisos(){
 let caixa=lerAvisos();
 caixa.pendentes=caixa.pendentes.filter(n=>!String(n.antes).startsWith('Entrada · '));
 for(const item of Object.values(caixa.base))if(item)delete item.entrada;
-function mostrarMercado(x){
- const zona=$('mercadoVix');
- if(!x){zona.textContent='Estado global do mercado · Dados do VIX ou S&P 500 indisponíveis';return}
- const f=z=>z.toFixed(2).replace('.',','),data=x.data.split('-').reverse().join('/');
- const nivel=['Muito baixo','Baixo','Normal','Elevado','Alto','Muito alto','Extremo','Excecional'][[12,15,20,25,30,40,60].filter(k=>x.v>=k).length];
- const p=x.pontos,H=p?.hist||[],q=H.at(-1)?.[1],delta=q-H.at(-2)?.[1];
- const estado=!p?'Pontuação indisponível':q>=85?'Muito favorável':q>=70?'Favorável':q>=55?'Neutro':q>=40?'Desfavorável':q>=20?'Muito desfavorável':'Extremo';
- const cor=x.atraso||!p?'#596674':q>=70?'#08634d':q>=40?'#895300':'#ae2937';
- const dia=d=>d.split('-').reverse().join('/');
- const linha=([nome,ref,a,op,b,max,ok])=>`<div class="regMerc"><span><b>${nome}</b> ${op==='>'?'acima de':'abaixo de'} ${ref}</span><span>${f(a)} ${a>b?'&gt;':a<b?'&lt;':'='} ${f(b)}</span><b style="color:${ok?'#08634d':'#8d453a'}">${ok?max:0} / ${max}</b></div>`;
- zona.innerHTML=`<style>
- #mercadoVix .regMerc{display:grid;grid-template-columns:minmax(220px,1fr) minmax(165px,auto) 65px;gap:6px;padding:7px 0;border-bottom:1px solid #e0eaed;font-size:13px;font-variant-numeric:tabular-nums}
- #mercadoVix .regMerc b:last-child{text-align:right}
- #mercadoVix summary{font-size:16px;padding:5px 0}
- #mercadoVix button{padding:4px 9px;font-size:12px;border-radius:7px}
- #mercadoVix button[aria-pressed=true]{color:white;background:#09685e}
- #mercadoVix svg{display:block;width:100%;height:80px;touch-action:pan-y}
- @media(max-width:620px){#mercadoVix .regMerc{grid-template-columns:1fr auto}#mercadoVix .regMerc span:first-child{grid-column:1/-1}}
- </style>
- <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap"><b>Estado global do mercado · EUA</b><small>${D.demo?'Simulação':'Yahoo Finance'} · ${data}${x.atraso?' · Dados anteriores à sessão':''}</small></div>
- <details><summary><strong style="color:${cor}">${estado}${p?' · '+q+'/100':''}</strong> ${p?' · '+(delta>0?'+':'')+delta+' pts':''} <small> · Ver critérios</small></summary>
- ${p?`<p>Pontos atribuídos na última sessão disponível. Cada condição cumprida recebe a totalidade dos pontos indicados. Os cálculos usam valores sem arredondamento.</p>
- ${p.linhas.map(linha).join('')}
- <p><b>Total · ${q}/100</b> · Sessão anterior · ${H.at(-2)[1]}/100</p>
- <small>0–19 Extremo · 20–39 Muito desfavorável · 40–54 Desfavorável · 55–69 Neutro · 70–84 Favorável · 85–100 Muito favorável</small>`:'<p>Histórico comum insuficiente ou dados em falta para o S&P 500, Nasdaq-100, VIX ou VXN.</p>'}
- <p>Indicador informativo do mercado dos EUA. Não altera as decisões das ações. SMA é a média móvel simples nas últimas sessões indicadas.</p>
- <p>VIX ${f(x.v)} · ${nivel} · ${x.r>0?'+':''}${f(x.r)}% · SMA20 ${f(x.media)} · S&P 500 ${f(x.sp)} · SMA50 ${f(x.curta)} · SMA200 ${f(x.longa)}</p>
- <p>Volatilidade estimada do S&P 500 · ±${f(x.v/Math.sqrt(252))}% por sessão · ±${f(x.v*Math.sqrt(30/365))}% em 30 dias. Um desvio-padrão, sem garantia de limites.</p>
- <small>O sino compara as duas últimas sessões do VIX. Assinala subidas acima de 20, 25, 30 e 40, regresso abaixo de 20, cruzamentos da SMA20, subidas superiores a 15% e quedas superiores a 10% com fecho anterior acima de 30.</small></details>
- ${p?`<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap"><small style="margin-right:auto" id=leituraMerc></small><small>Sessões</small>${[30,90,365].map(k=>'<button type="button" id="perMerc'+k+'">'+k+'</button>').join('')}</div>
- <div style="display:flex;align-items:stretch;gap:8px"><small style="display:flex;flex-direction:column;justify-content:space-between;text-align:right"><span>100</span><span>50</span><span>0</span></small><div id=grafMerc style="flex:1;min-width:0;cursor:crosshair" tabindex="0" aria-label="Evolução da pontuação. Use as setas esquerda e direita para consultar as sessões."></div></div>
- <small id=datasMerc style="display:flex;justify-content:space-between;margin-left:29px"></small>`:''}`;
- if(p){
-  function desenhar(k){
-   const g=$('grafMerc'),h=H.slice(-k),last=h.length-1,X=i=>1000*i/last,Y=i=>104-h[i][1];
-   for(const j of [30,90,365])$('perMerc'+j).setAttribute('aria-pressed',String(j===k));
-   const pts=h.map((_,i)=>X(i)+','+Y(i)).join(' ');
-   g.innerHTML=`<svg viewBox="0 0 1000 108" preserveAspectRatio="none" aria-hidden="true"><path d="M0 4H1000 M0 54H1000 M0 104H1000" stroke="#c7dadd" stroke-dasharray="4 4"/><polygon points="0,104 ${pts} 1000,104" fill="#0f8877" opacity=".09"/><polyline points="${pts}" fill="none" stroke="#08786d" stroke-width="1.7" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><line id=cursorMerc y1="0" y2="108" stroke="#245776" vector-effect="non-scaling-stroke"/></svg>`;
-   $('datasMerc').innerHTML='<span>'+dia(h[0][0])+'</span><span>'+h.length+' sessões</span><span>'+dia(h[last][0])+'</span>';
-   let i=last;
-   function apontar(j){
-    i=Math.max(0,Math.min(last,j));
-    for(const a of ['x1','x2'])$('cursorMerc').setAttribute(a,X(i));
-    $('leituraMerc').textContent=dia(h[i][0])+' · '+h[i][1]+'/100';
-   }
-   g.onpointerdown=g.onpointermove=ev=>{const r=g.getBoundingClientRect();apontar(Math.round(last*(ev.clientX-r.left)/r.width))};
-   g.onpointerleave=ev=>{if(ev.pointerType==='mouse')apontar(last)};
-   g.onkeydown=ev=>{if(['ArrowLeft','ArrowRight'].includes(ev.key)){ev.preventDefault();apontar(i+(ev.key==='ArrowLeft'?-1:1))}};
-   apontar(last)
-  }
-  for(const k of [30,90,365])$('perMerc'+k).onclick=()=>desenhar(k);
-  desenhar(30)
- }
+function avisarMercado(x){
+ if(!x)return;
+ const f=z=>z.toFixed(2).replace('.',',');
  if(!x.atraso&&(!caixa.diaVix||caixa.diaVix<x.data)){
    if(x.eventos.length)caixa.pendentes.unshift({mercado:true,t:'VIX',nome:'S&P 500',data:x.data,antes:f(x.ant),depois:f(x.v),texto:x.eventos.join(' · ')+'. Variação diária de '+f(x.r)+'%. SMA20 de '+f(x.media)+' pontos.'});
    caixa.diaVix=x.data
  }
 }
+avisarMercado(D.mercado);
 
 function sinalizar(){
  const n=caixa.pendentes.length;
@@ -2665,41 +2660,6 @@ def pontos_mercado(s,v,n,x):
         linhas.append([nome,ref,float(a.iloc[-1]),op,float(b.iloc[-1]),p,bool(ok.iloc[-1])])
     return dict(linhas=linhas,hist=[[str(i),int(j)] for i,j in total.iloc[199:].tail(365).items()])
 
-MERCADO_CACHE_TTL_S = 4 * 3600
-
-def _mercado_cache_path(sessao):
-    return LOCAL / "mercado" / f"vix_{sessao}.json.gz"
-
-def _ler_cache_mercado(sessao, permitir_expirado=False):
-    import gzip, json, time
-    caminho = _mercado_cache_path(sessao)
-    if not caminho.exists():
-        return None
-    try:
-        idade = time.time() - caminho.stat().st_mtime
-        if not permitir_expirado and idade > MERCADO_CACHE_TTL_S:
-            return None
-        with gzip.open(caminho, "rt", encoding="utf-8") as f:
-            payload = json.load(f)
-        if isinstance(payload, dict) and payload.get("data"):
-            return payload
-    except Exception:
-        return None
-    return None
-
-def _guardar_cache_mercado(sessao, payload):
-    import gzip, json
-    try:
-        caminho = _mercado_cache_path(sessao)
-        caminho.parent.mkdir(parents=True, exist_ok=True)
-        tmp = caminho.with_suffix(".tmp")
-        with gzip.open(tmp, "wt", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False)
-        atomico(caminho, tmp.read_bytes())
-        tmp.unlink(missing_ok=True)
-    except Exception:
-        pass
-
 def mercado(sessao, demo):
     try:
         if demo:
@@ -2713,35 +2673,16 @@ def mercado(sessao, demo):
             vxn=v+5+rng.normal(0,1,len(z))
             data=sessao
         else:
-            cached = _ler_cache_mercado(sessao, permitir_expirado=False)
-            if cached is not None:
-                return cached
             import yfinance as yf
-            from concurrent.futures import ThreadPoolExecutor
-            tickers = ("^VIX", "^GSPC", "^NDX", "^VXN")
             def serie(t):
                 x=yf.Ticker(t).history(period="5y",auto_adjust=False,timeout=10)["Close"]
                 x.index=x.index.strftime("%Y-%m-%d")
                 return x.loc[x.index<=sessao].sort_index().dropna()
-            series_map = {}
-            with ThreadPoolExecutor(max_workers=4) as pool:
-                futuros = {t: pool.submit(serie, t) for t in tickers}
-                for t, fut in futuros.items():
-                    try:
-                        series_map[t] = fut.result(timeout=15)
-                    except Exception as exc:
-                        if t in ("^VIX", "^GSPC"):
-                            raise
-                        print(f"Índice {t} indisponível:", exc)
-            v, s = series_map["^VIX"], series_map["^GSPC"]
+            v,s=serie("^VIX"),serie("^GSPC")
             data=min(v.index[-1],s.index[-1])
             v,s=v.loc[:data],s.loc[:data]
-            if not v.index[-21:].equals(s.index[-21:]):
-                return _ler_cache_mercado(sessao, permitir_expirado=True)
-            nas = series_map.get("^NDX")
-            vxn = series_map.get("^VXN")
-        if len(v)<21 or len(s)<200 or any(not np.isfinite(x).all() or x.min()<=0 for x in [v.tail(21),s.tail(200)]):
-            return _ler_cache_mercado(sessao, permitir_expirado=True) if not demo else None
+            if not v.index[-21:].equals(s.index[-21:]): return None
+        if len(v)<21 or len(s)<200 or any(not np.isfinite(x).all() or x.min()<=0 for x in [v.tail(21),s.tail(200)]): return None
         a,b=map(float,v.iloc[-2:])
         m,n=map(float,v.rolling(20).mean().iloc[-2:])
         r=100*(b/a-1)
@@ -2752,24 +2693,19 @@ def mercado(sessao, demo):
         if a<=m and b>n: eventos.append("Cruzou a SMA20 em alta")
         if a>=m and b<n: eventos.append("Cruzou a SMA20 em baixa")
         try:
-            if not demo and (nas is None or vxn is None):
-                pontos=None
-            else:
-                pontos=pontos_mercado(s,v,nas,vxn)
+            if not demo:
+                nas,vxn=serie("^NDX"),serie("^VXN")
+            pontos=pontos_mercado(s,v,nas,vxn)
         except Exception as exc:
             print("Pontuação indisponível:",exc)
             pontos=None
-        res = dict(pontos=pontos,data=data,atraso=data!=sessao,v=b,ant=a,r=r,media=n,sp=float(s.iloc[-1]),
-                   curta=float(s.tail(50).mean()),longa=float(s.tail(200).mean()),eventos=eventos)
-        if not demo:
-            _guardar_cache_mercado(sessao, res)
-        return res
+        return dict(pontos=pontos,data=data,atraso=data!=sessao,v=b,ant=a,r=r,media=n,sp=float(s.iloc[-1]),
+                    curta=float(s.tail(50).mean()),longa=float(s.tail(200).mean()),eventos=eventos)
     except Exception as exc:
         print("Mercado indisponível:",exc)
-        return _ler_cache_mercado(sessao, permitir_expirado=True) if not demo else None
+        return None
 
 def main():
-    _t0 = time.monotonic()
     INCIDENTES.clear()
     partes = []
     origens = {}
@@ -2930,7 +2866,7 @@ def main():
     out = RAIZ/("dashboard_demo.html" if DEMO else "dashboard.html")
     sessao,dataAnterior,rankingAnterior=comparar_sessoes(out,px,acoes)
     if spy is None:sessao,dataAnterior,rankingAnterior=None,None,[]
-    dados.update(versao=21,mercado=mercado(sessao,DEMO) if sessao else None,avisos=avisos,cache=sorted(CACHE))
+    dados.update(versao=22,mercado=mercado(sessao,DEMO) if sessao else None,avisos=avisos,cache=sorted(CACHE))
     def serializar(obj):
         return json.dumps(obj, default=float, separators=(",",":"),allow_nan=False).replace("<","\\u003c")
     calendarios, blocos = {}, []
@@ -2944,7 +2880,7 @@ def main():
     resumo={k:v for k,v in dados.items() if k not in ("calendarios","acoes")}
     pagina=HTML.replace("__RESUMO__",serializar(resumo)).replace("__DADOS__",serializar(dict(acoes=dados["acoes"],calendarios=dados["calendarios"],sessao=sessao,dataAnterior=dataAnterior,rankingAnterior=rankingAnterior)))
     salvar_painel(out,pagina+"".join(blocos),dados["acoes"],sessao or ultima)
-    print(f"Criado: {out} | {len(acoes)} ações | {time.monotonic()-_t0:.2f}s"); 
+    print("Criado:", out, "|", len(acoes), "ações"); 
     if not DEMO and not os.getenv("CI"): webbrowser.open(out.resolve().as_uri())
 
 if __name__ == "__main__":
