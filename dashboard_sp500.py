@@ -224,17 +224,31 @@ def componentes_ftse100():
         req=urllib.request.Request("https://en.wikipedia.org/wiki/FTSE_100_Index",headers={"User-Agent":"Mozilla/5.0"})
         with urllib.request.urlopen(req,timeout=30) as resp:
             tabelas=pd.read_html(io.StringIO(resp.read().decode()))
+        import re
+        def rotulos(col):
+            partes=col if isinstance(col,tuple) else (col,)
+            return [re.sub(r"\[.*?\]","",str(p)).strip().casefold() for p in reversed(partes)]
         for tabela in tabelas:
-            nomes={c:str(c).split("[")[0].strip() for c in tabela.columns}
-            t=tabela.rename(columns=nomes).copy()
-            ticker=next((c for c in t if c.lower() in ("ticker","epic","ticker symbol","tidm")),None)
-            if ticker and "Company" in t:
-                t=t.rename(columns={ticker:"Ticker"})
-                break
-        else: raise ValueError("Tabela de componentes do FTSE 100 indisponível")
-        t["Symbol"]=t["Ticker"].astype(str).str.strip().str.replace(".","",regex=False)+".L"
-        t["Security"]=t["Company"].astype(str).str.strip()
-        setor_col = "FTSE Industry Classification Benchmark sector[14]" if "FTSE Industry Classification Benchmark sector[14]" in t.columns else next((c for c in t.columns if "sector" in c.lower()), None)
+            if not 90<=len(tabela)<=110:continue
+            def coluna(opcoes):
+                return next((j for j,c in enumerate(tabela.columns)
+                             if any(p in opcoes for p in rotulos(c))),None)
+            ticker=coluna({"ticker","epic","ticker symbol","tidm"})
+            empresa=coluna({"company","company name","constituent"})
+            if ticker is None or empresa is None or ticker==empresa:continue
+            setor=next((j for j,c in enumerate(tabela.columns)
+                        if any("sector" in p for p in rotulos(c))),None)
+            t=pd.DataFrame({"Ticker":tabela.iloc[:,ticker],"Security":tabela.iloc[:,empresa]})
+            setor_col=None
+            if setor is not None:
+                setor_col="Sector"
+                t[setor_col]=tabela.iloc[:,setor]
+            t=t.dropna(subset=["Ticker","Security"]).copy()
+            t["Security"]=t.Security.astype(str).str.strip()
+            t["Symbol"]=t.Ticker.astype(str).str.split("[").str[0].str.strip().str.upper().str.rstrip(".").str.replace(".","-",regex=False)+".L"
+            t=t.drop_duplicates("Symbol")
+            if len(t)>=90:break
+        else:raise ValueError("Tabela de componentes do FTSE 100 indisponível ou incompleta")
         mapa = {"Banks":"Financials","Financial Services":"Financials","Insurance":"Financials","Oil & Gas":"Energy","Energy":"Energy","Basic Resources":"Materials","Chemicals":"Materials","Mining":"Materials","Industrials":"Industrials","Construction":"Industrials","Aerospace":"Industrials","Consumer Discretionary":"Consumer Discretionary","Retail":"Consumer Discretionary","Travel":"Consumer Discretionary","Consumer Staples":"Consumer Staples","Food":"Consumer Staples","Personal":"Consumer Staples","Health Care":"Health Care","Pharmaceuticals":"Health Care","Technology":"Information Technology","Software":"Information Technology","Telecommunications":"Communication Services","Media":"Communication Services","Utilities":"Utilities","Real Estate":"Real Estate"}
         def map_setor(val):
             s = str(val)
@@ -2475,6 +2489,11 @@ def main():
                 try:atomico(arquivo,tabela.to_csv(index=False).encode())
                 except OSError:INCIDENTES.append(ind+" · cache da composição indisponível")
         except Exception as exc:
+            if ind=="ftse100" and not arquivo.exists() and len(INDICES_ATIVOS)>1:
+                aviso="FTSE 100 indisponível · cobertura parcial. Continuam os restantes índices."
+                INCIDENTES.append(aviso)
+                print(aviso,flush=True)
+                continue
             if not arquivo.exists():raise RuntimeError("Sem composição para "+ind+". Painel anterior preservado.") from exc
             tabela=pd.read_csv(arquivo,dtype=str,keep_default_na=False)
             INCIDENTES.append(ind+" · composição recuperada da cache de "+dt.datetime.fromtimestamp(arquivo.stat().st_mtime).date().isoformat())
