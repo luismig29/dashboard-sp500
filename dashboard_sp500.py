@@ -646,7 +646,7 @@ def formacao(c, h, l):
         neck = l[T[-2]:T[-1]+1].min()
         if neck*.92 < p < neck: return "Topo duplo confirmado", -1, neck-(h[T[-1]]-neck)
     topo, fundo = h[-41:-1].max(), l[-41:-1].min()
-    if (topo-fundo)/p < .15:
+    if len(h) >= 41 and (topo-fundo)/p < .15:
         if p > topo: return "Rutura de retângulo (alta)", 1, topo+(topo-fundo)
         if p < fundo: return "Rutura de retângulo (baixa)", -1, fundo-(topo-fundo)
     if len(T) >= 2 and len(F) >= 2:
