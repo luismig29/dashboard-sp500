@@ -1440,7 +1440,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <p><b>Rentabilidade</b> · A tabela abre em YTD. Escolhe o prazo no cabeçalho e clica no valor para ver os dez períodos. A ordenação e o filtro «Rentabilidade selecionada» seguem o seletor. Combina filtros de prazos fixos em «Filtrar colunas». Os resumos setoriais, a Watch List e «Supera setor» continuam em YTD.</p><p>A Watch List abre com todas as ações marcadas. Podes ativar os filtros sem apagar as escolhas. A caixa mostra sempre a lista completa. O retorno YTD é a média simples dos retornos disponíveis no ano da referência, na moeda de cada ação, com o mesmo peso para todas. As datas das últimas cotações podem variar. A diferença compara essa média com o SPY em pontos percentuais. O sino compara decisões válidas ao carregar a página ou atualizar uma ação externa. Os avisos ficam neste navegador até serem lidos. O filtro de índice inclui a lista fixa. Limpa os filtros para voltar ao universo completo.</p>
 <p>As barras comparam o mês anterior com o atual. Passa o cursor sobre as barras para consultar as contagens por categoria. Um travessão indica dados indisponíveis. A percentagem de compra serve para ordenar. A média e o número de opiniões servem para confirmar a Compra forte. A coluna dos analistas indica a opinião mais votada no período atual. Em caso de empate, mostra cada opinião empatada. A classificação automática continua a usar a média de consenso.</p>
 <p>Potencial bruto = (alvo técnico ÷ preço − 1) × 100. Comparam-se 1, 3 e 6 meses de calendário. Os extremos usam 2, 4 e 5 sessões de cada lado, respetivamente. A rutura de retângulo usa até 40 sessões anteriores dentro da janela. O maior alvo ativo tem prioridade e os empates favorecem a janela longa. O máximo de 52 semanas é identificado separadamente quando se aplica. O ganho/risco e o potencial em ATR usam o alvo apresentado. A pontuação continua a usar 120 sessões. Um máximo anterior pode estar acima do preço mesmo em Venda. Valores negativos indicam queda. O travessão indica dados insuficientes ou ausência de alvo. Sem prazo, custos, impostos ou efeito cambial. Não há garantia de lucro.</p>
-<p>Cada setor mostra até 10 ações, primeiro as de Compra forte e depois as de Compra, pela ordem indicada. Os filtros de coluna combinam-se entre si e com os restantes filtros. A ordenação escolhida muda só a apresentação das linhas. Os valores em falta ficam no fim. O limite de ganho/risco aplica-se também à Watch List e à pesquisa. Usa o valor antes do arredondamento e exclui ações sem rácio. O navegador guarda a vista, a ordem e os filtros de coluna. A vista Resumo destaca os principais indicadores. A vista Completa mostra todas as colunas. As contagens e o CSV abrangem todas as páginas filtradas. As caixas contam os sinais que passam nos filtros. As ações ★ da lista fixa que passam nos filtros podem aparecer fora das dez primeiras. A seta mede lugares ganhos ou perdidos entre todas as ações analisadas do setor, incluindo entradas e saídas. A sessão de referência segue o calendário do SPY. Os totais incluem ações fora do índice. YTD mede a variação desde o último fecho do ano anterior até à última sessão comum. Cada caixa compara os fechos ajustados do ETF setorial e do SPY, que acompanha o S&amp;P 500. A diferença é expressa em pontos percentuais (p.p.). A comparação de cada ação usa a rentabilidade na sua moeda local. Seleciona uma linha para ver os indicadores.</p></details></dialog><p id=info></p><details id=qDados><summary id=qTitulo></summary><div id=qConteudo></div></details><dialog id=rent15 aria-labelledby="titulo15"><div id=conteudo15></div></dialog><dialog id=pontos17 aria-labelledby=tit17><form method=dialog><button style="float:right">Fechar ×</button></form><div id=resumo17></div></dialog><dialog id=hist14><form method=dialog><button style="float:right">Fechar ×</button></form><div id=hCorpo></div></dialog><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><h2 style="margin:8px 0">Setores <button id=setores26 aria-controls="sec"></button></h2><div class=g id=sec></div>
+<p>Cada setor mostra até 10 ações, primeiro as de Compra forte e depois as de Compra, pela ordem indicada. Os filtros de coluna combinam-se entre si e com os restantes filtros. A ordenação escolhida muda só a apresentação das linhas. Os valores em falta ficam no fim. O limite de ganho/risco aplica-se também à Watch List e à pesquisa. Usa o valor antes do arredondamento e exclui ações sem rácio. O navegador guarda a vista, a ordem e os filtros de coluna. A vista Resumo destaca os principais indicadores. A vista Completa mostra todas as colunas. O CSV abrange todas as páginas filtradas. As ações ★ da lista fixa que passam nos filtros podem aparecer fora das dez primeiras. A seta mede lugares ganhos ou perdidos entre todas as ações analisadas do setor, incluindo entradas e saídas. A sessão de referência segue o calendário do SPY. Os totais incluem ações fora do índice. YTD mede a variação desde o último fecho do ano anterior até à última sessão comum. Cada caixa compara os fechos ajustados do ETF setorial e do SPY, que acompanha o S&amp;P 500. A diferença é expressa em pontos percentuais (p.p.). A comparação de cada ação usa a rentabilidade na sua moeda local. Seleciona uma linha para ver os indicadores.</p></details></dialog><p id=info></p><details id=qDados><summary id=qTitulo></summary><div id=qConteudo></div></details><dialog id=rent15 aria-labelledby="titulo15"><div id=conteudo15></div></dialog><dialog id=pontos17 aria-labelledby=tit17><form method=dialog><button style="float:right">Fechar ×</button></form><div id=resumo17></div></dialog><dialog id=hist14><form method=dialog><button style="float:right">Fechar ×</button></form><div id=hCorpo></div></dialog><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><h2 style="margin:8px 0">Setores <button id=setores26 aria-controls="sec"></button></h2><div class=g id=sec></div>
 <button id=watch></button><small id=memoria role=status></small>
 <dialog id=ficha><form method=dialog><button>Fechar ×</button></form><div id=corpo></div></dialog>
 <h2 id=tit></h2><div class="guia"><span id=referencia></span>　<b class="subiu">↑ Subiu</b>　<b class="desceu">↓ Desceu</b>　= Manteve　— Sem comparação</div><div class="filtros"><div><div id=caps role="group" aria-label="Capitalizações, seleção múltipla"></div><small>Podes combinar várias categorias. Escolhe «Todas» para retirar o filtro.</small></div><label><input type="checkbox" id="minGR1" autocomplete="off"> Ganho/risco &gt; 1</label><label><input type="checkbox" id="minGR15" autocomplete="off"> Ganho/risco ≥ 1,5</label><label><input type="checkbox" id="minGR" autocomplete="off"> Ganho/risco ≥ 2</label>
@@ -1449,6 +1449,20 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <div class="controlo"><button id="exportar" disabled>Exportar CSV</button><div id=prioridades></div><button id=resetOrdem>Ordem inicial</button><details><summary>Filtrar colunas</summary>
 <select id=campoFiltro aria-label="Escolher coluna"></select> <span id=valoresFiltro></span> <small id=erroFiltro class=n></small></details></div>
 <style>
+#painel26{justify-content:flex-end}
+#tab .sinal26{overflow-wrap:normal;word-break:normal;hyphens:none;white-space:normal;padding-inline:5px}
+#tab .max67,#tab .iso67{white-space:nowrap;font-size:clamp(10px,.82vw,13px)}
+#tab .iso67{font-size:10px;font-weight:500}
+#linhas66{overflow:auto}
+#duelo66 #linhas66 table{min-width:var(--tam67)}
+#duelo66 #linhas66 tr>:first-child{width:24%;position:sticky;left:0;background:#eaf1f4;color:#16384a}
+#duelo66 #linhas66 th:first-child{color:white;background:#153d52}
+#duelo66 #ctrl66 label{margin-left:4px}
+#duelo66 #top66 button{font-size:12px}
+#duelo66 #top66{gap:5px}
+#duelo66 #titulo66{margin-right:auto}
+#duelo66 #top66 button:disabled{opacity:.55}
+#duelo66 #normNota{color:#075c60;display:block;margin:4px 0}
 #modo66,#faixa66 button,#tab .pick66,#duelo66 button{font:600 13px system-ui;background:#fff;color:#17445a;border:1px solid #b6ccd3;padding:6px 10px;margin:0;border-radius:7px}
 #modo66,#faixa66 #ver66,#tab .pick66[aria-pressed=true],#duelo66 button[aria-pressed=true]{background:#07675f;color:white}
 #faixa66:not([hidden]),#top66,#ctrl66,#pares66{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
@@ -1481,21 +1495,21 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 </style>
 <div id="faixa66" hidden><b id="quant66"></b><div id="pares66"></div><button id="ver66" disabled>Ver comparação</button><button id="sair66">Cancelar</button></div>
 <dialog id="duelo66" aria-labelledby="titulo66">
-<div id="top66"><h2 id="titulo66"></h2><button id="fecha66">Fechar ×</button></div>
+<div id="top66"><h2 id="titulo66"></h2><button id="jpg67">JPEG</button><button id="pdf67">PDF</button><button id="fecha66">Fechar ×</button></div>
 <div id="miolo66">
 <p id="info66"></p><div id="texto66"></div>
 <details><summary>Como se determina a vantagem</summary>
-<p>Cada indicador comparável conta uma vez. A leitura global compara análise técnica, solidez financeira, percentagem de Compra e Compra forte, ganho/risco e menor ATR relativo. São necessários quatro critérios e uma vantagem de pelo menos dois. As pontuações financeiras estimadas aparecem com * e ficam fora da votação. Fechos em datas diferentes impedem a conclusão.</p>
+<p>Cada indicador disponível para todas as ações dá um voto à única líder. Um empate no indicador não atribui votos. A leitura global compara análise técnica, solidez financeira, percentagem de Compra e Compra forte, ganho/risco e menor ATR relativo. São necessários quatro critérios e uma vantagem de pelo menos dois votos sobre a segunda classificada. As pontuações financeiras estimadas aparecem com * e ficam fora da votação. Fechos em datas diferentes impedem a conclusão.</p>
 <p>Para 1–3 meses comparam-se análise técnica e retornos a 1 e 3 meses. Para 3–12 meses comparam-se retornos a 6 e 12 meses e apoio dos analistas. Cada prazo exige os três dados e pelo menos duas vantagens. O longo prazo exige análise adicional. São regras descritivas, sem validação preditiva. O preço alvo técnico privilegia a projeção mais alta. A decisão e os pontos da tabela mantêm-se.</p>
 </details>
 <h3>Evolução comparada · base 100</h3>
-<div id="ctrl66"><label><input type="checkbox" id="ref66">S&amp;P 500 (SPY)</label></div>
+<div id="ctrl66"><label><input type="checkbox" id="ref66">S&amp;P 500 (SPY)</label><label><input type="checkbox" id="norm67">Normalizar pelo S&amp;P 500</label></div><small id="normNota"></small>
 <div id="graf66"></div>
 <h3>Indicadores lado a lado</h3>
 <small>O verde assinala o valor mais favorável em cada linha. O traço indica dados indisponíveis.</small>
 <div id="linhas66"></div>
 </div></dialog>
-<div id=ativos></div><div id=painel26><div id=contas26 aria-label="Decisões nos resultados filtrados"></div><div class=opcoes26><button id="modo66" aria-pressed="false">Comparar ações</button><button id=res26>Resumo</button><button id=tudo26>Completa</button></div></div>
+<div id=ativos></div><div id=painel26><div class=opcoes26><button id="modo66" aria-pressed="false">Comparar ações</button><button id=res26>Resumo</button><button id=tudo26>Completa</button></div></div>
 <div id=mobile26><select id=ord26 aria-label="Ordenar por"></select><button id=inv26></button><label>Retorno <select id=prazo26></select></label></div>
 <div id=antes26 class=navega26></div><div id=tab></div><div id=depois26 class=navega26></div><div id=det></div><dialog id="comparar27"><form method=dialog><button style="float:right">Fechar ×</button></form><div id=opcoes27></div></dialog>
 <script>const D=__RESUMO__;const $=i=>document.getElementById(i),e=x=>String(x??'—').replace(/[&<>"]/g,m=>'&#'+m.charCodeAt(0)+';'),pc=x=>x==null?'—':`<span class=${x>=0?'p':'n'}>${x.toFixed(1)}%</span>`;
@@ -1663,7 +1677,7 @@ function qualidade14(){
  $('qConteudo').innerHTML='<div class="grid14">'+metricas.map(([k,n])=>'<div><small>'+k+'</small><strong>'+n.toLocaleString('pt-PT')+'</strong></div>').join('')+'</div><p>Os sinais exigem pelo menos 210 sessões e indicadores válidos. As cotações em cache ou anteriores à referência da mesma bolsa ficam fora dos sinais e alertas. Um feriado local pode afetar a comparação. As contagens excluem pesquisas externas.</p>'+
  pend.map(a=>'<div><b>'+e(a.t)+'</b> · '+e(a.data)+' · '+e(a.problema||a.alertaFX)+'</div>').join('')+
  (D.avisos||[]).map(s=>'<p>'+e(s)+'</p>').join('')+
- '<small>Versão 26.6 · As estatísticas históricas são fixas. O arquivo local regista cada execução bem-sucedida.</small>';
+ '<small>Versão 26.7 · As estatísticas históricas são fixas. O arquivo local regista cada execução bem-sucedida.</small>';
 }
 qualidade14();
 
@@ -2236,10 +2250,6 @@ function resumo26(l,pag){
  $('ord26').value=criterios[0]?.k||'';
  $('inv26').disabled=!criterios.length;
  $('inv26').textContent=criterios.length?(criterios[0].d===1?'↑ Crescente':'↓ Decrescente'):'Inverter';
- $('contas26').innerHTML=ordem.map((nome,j)=>{
-   const n=l.filter(a=>a.decisao===nome).length;
-   return j===4&&!n?'':'<span class="d'+j+'">'+nome+' <b>'+n+'</b></span>'
- }).join('');
  pag26=Math.min(Math.max(0,Math.ceil(l.length/tam26)-1),Number.isInteger(pag)?pag:0);
  const i=pag26*tam26;
  for(const id of ['antes26','depois26']){
@@ -2278,7 +2288,7 @@ function render(pagina=0){
  $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compra forte, compra e lista fixa',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length+(emWatch?' de '+D.acoes.filter(a=>watch.has(a.t)).length:'')+(minimoGR?' · G/R '+(minimoGR===1?'> 1':minimoGR===2?'≥ 2':'≥ 1,5'):'');
  if($('det').dataset)$('det').dataset.ativo='';
  $('det').innerHTML='';
- $('tab').innerHTML=l.length?'<table><colgroup><col style="width:2%"><col style="width:3%"><col style="width:7%"><col style="width:5%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:10%"><col style="width:3%"><col style="width:4%"><col style="width:5%"><col style="width:5%"><col style="width:6%"><col style="width:8%"><col style="width:6%"><col style="width:5%"><col style="width:5%"><col style="width:3%"><col style="width:4%"><col style="width:4%"><col style="width:3%"><col style="width:4%"></colgroup><thead><tr><th title="Marca ou desmarca a caixa para adicionar ou retirar a ação da Watch List.">☑</th>'+cabecalhos()+'</tr></thead><tbody>'+visiveis26.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):a.externa?' · Yahoo Finance':a.adicional?' · Análise adicional':' · Lista fixa'}</small>${a.externa?'<small>Externa · '+e(a.data)+'</small>':''}<td><b class="sinal26 d${ordem.indexOf(a.decisao)}">${a.decisao}</b>${a.problema?'<small class=n>'+e(a.problema)+' · '+e(a.data)+'</small>':''}${prazo(a)}<td>${a.serie?'<button class="p14" title="Análise técnica · Ver pontos obtidos e em falta">'+estadoAcao(a)+'</button>':'—'}<td>${botao18(a)}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${barras(a)}<td>${num(a.rr)}<td class="campoCap">${capital(a)}<td title="${a.max52==null?'Sem 252 sessões disponíveis':e(a.moeda)+(a.dist52==null?'':' · Distância ao máximo '+num(a.dist52)+'%')}"><b>${num(a.max52)}</b><td>${num(a.preco)} ${a.moeda}<td>${cel15(a)}<td>${parAlvos(a,false)}<td>${parAlvos(a,true)}<td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${a.avaliacao==='Subvalorizada'?'Subvaloriz.':e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${volumeDiario(a)}<td>${pp14(a.fr3)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?(watch.size?'Nenhuma ação marcada corresponde aos filtros. Usa «Limpar filtros» para ver a lista completa.':'Marca uma ação em Todas as ações para a veres aqui.'):'Sem resultados.';
+ $('tab').innerHTML=l.length?'<table><colgroup><col style="width:2%"><col style="width:3%"><col style="width:7%"><col style="width:5.8%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:10%"><col style="width:3%"><col style="width:4%"><col style="width:4.2%"><col style="width:5%"><col style="width:6%"><col style="width:8%"><col style="width:6%"><col style="width:5%"><col style="width:5%"><col style="width:3%"><col style="width:4%"><col style="width:4%"><col style="width:3%"><col style="width:4%"></colgroup><thead><tr><th title="Marca ou desmarca a caixa para adicionar ou retirar a ação da Watch List.">☑</th>'+cabecalhos()+'</tr></thead><tbody>'+visiveis26.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):a.externa?' · Yahoo Finance':a.adicional?' · Análise adicional':' · Lista fixa'}</small>${a.externa?'<small>Externa · '+e(a.data)+'</small>':''}<td><b class="sinal26 d${ordem.indexOf(a.decisao)}">${a.decisao}</b>${a.problema?'<small class=n>'+e(a.problema)+' · '+e(a.data)+'</small>':''}${prazo(a)}<td>${a.serie?'<button class="p14" title="Análise técnica · Ver pontos obtidos e em falta">'+estadoAcao(a)+'</button>':'—'}<td>${botao18(a)}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${barras(a)}<td>${num(a.rr)}<td class="campoCap">${capital(a)}<td title="${a.max52==null?'Sem 252 sessões disponíveis':e(a.moeda)+(a.dist52==null?'':' · Distância ao máximo '+num(a.dist52)+'%')}"><b class="max67">${num(a.max52)}</b>${a.max52!=null?' <span class="iso67">'+e(a.moeda)+'</span>':''}<td>${num(a.preco)} ${a.moeda}<td>${cel15(a)}<td>${parAlvos(a,false)}<td>${parAlvos(a,true)}<td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${a.avaliacao==='Subvalorizada'?'Subvaloriz.':e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${volumeDiario(a)}<td>${pp14(a.fr3)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?(watch.size?'Nenhuma ação marcada corresponde aos filtros. Usa «Limpar filtros» para ver a lista completa.':'Marca uma ação em Todas as ações para a veres aqui.'):'Sem resultados.';
  if(modo==='watch'&&!q){
   for(const t of watch)if(!D.acoes.some(a=>a.t===t)){
    const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>marcar(t,false);$('tab').appendChild(b)
@@ -2292,7 +2302,7 @@ function render(pagina=0){
  };
  for(const b of $('tab').querySelectorAll('button.ordenar'))b.onclick=()=>ordenarPor(b.dataset.chave);
  if(simples26&&l.length){
-  const larguras=[2.5,4,10,8,6,7,0,12,4,5.5,6,7,8,11,9,0,0,0,0,0,0,0];
+  const larguras=[2.5,4,10,8.8,6,7,0,12,4,5.5,5.2,7,8,11,9,0,0,0,0,0,0,0];
   $('tab').querySelectorAll('col').forEach((col,i)=>{col.style.width=larguras[i]+'%';col.hidden=!larguras[i]})
  }
  for(const r of $('tab').querySelectorAll('tbody tr')){
@@ -2849,19 +2859,19 @@ function marcar66(r,t){
  b.onclick=ev=>{
   ev.stopPropagation();
   if(escolha66.includes(t))escolha66=escolha66.filter(x=>x!==t);
-  else if(escolha66.length<2)escolha66.push(t);
+  else if(escolha66.length<5)escolha66.push(t);
   painel66()
  };
  r.cells[2].append(b);pintar66(b)
 }
 function pintar66(b){
  const t=b.dataset.pick,ativo=escolha66.includes(t);
- b.setAttribute('aria-pressed',String(ativo));b.disabled=!ativo&&escolha66.length===2;
+ b.setAttribute('aria-pressed',String(ativo));b.disabled=!ativo&&escolha66.length>=5;
  b.textContent=ativo?'✓ Retirar':'+ Escolher';b.setAttribute('aria-label',b.textContent+' '+t)
 }
 function painel66(){
- $('quant66').textContent='Escolhe duas ações · '+escolha66.length+'/2';
- $('ver66').disabled=escolha66.length!==2;
+ $('quant66').textContent='Escolhe 2 a 5 ações · '+escolha66.length+'/5';
+ $('ver66').disabled=escolha66.length<2;
  $('pares66').replaceChildren();
  for(const t of escolha66){
   const b=document.createElement('button');b.textContent=t+' ×';
@@ -2881,15 +2891,17 @@ $('fecha66').onclick=()=>$('duelo66').close();
 $('duelo66').onclose=()=>{token66++};
 const par66=()=>escolha66.map(t=>D.acoes.find(a=>a.t===t));
 function resumo66(par){
- const nomes=par.map(a=>e(a.t)),mesma=!!par[0].data&&par[0].data===par[1].data&&par.every(a=>a.serie);
+ const nomes=par.map(a=>e(a.t)),mesma=!!par[0].data&&par.every(a=>a.serie&&a.data===par[0].data);
  const vs={},linhas=[];
  const pt=x=>num(x)+'%',delta=x=>(x>0?'+':'')+pt(x);
  function linha(id,nome,ler,fmt=num,sentido=1,ok=true){
   const v=par.map(ler),validos=mesma&&ok&&sentido&&v.every(Number.isFinite);
-  const win=validos?Math.sign((Math.round(v[0]*100)-Math.round(v[1]*100))*sentido):null;
+  const vals=validos?v.map(x=>Math.round(x*100)*sentido):[];
+  const best=Math.max(...vals);
+  const win=!validos?null:vals.indexOf(best)===vals.lastIndexOf(best)?vals.indexOf(best):-1;
   const txt=v.map((x,i)=>x==null?'—':fmt(x,par[i]));
   vs[id]={win,nome,txt};
-  linhas.push('<tr><td>'+nome+'</td>'+txt.map((x,i)=>'<td'+(win===(i?-1:1)?' class="bom66"':'')+'>'+x+'</td>').join('')+'</tr>')
+  linhas.push('<tr><td>'+nome+'</td>'+txt.map((x,i)=>'<td'+(win===i?' class="bom66"':'')+'>'+x+'</td>').join('')+'</tr>')
  }
  const moeda=(x,a)=>num(x)+' '+e(a.moeda);
  linha('dec','Decisão',a=>a.decisao,e,0);
@@ -2906,35 +2918,31 @@ function resumo66(par){
  for(const k of ['m1','m3','m6','a1','a3','a5'])linha(k,'Retorno a '+prazos15[k],a=>valor15(a,k),delta);
  linha('fr','Força relativa 3M',a=>a.fr3,x=>num(x)+' p.p.');
  linha('max','Distância ao máximo 52S',a=>a.dist52,pt,0);
+ $('linhas66').style.setProperty('--tam67',(par.length*118+158)+'px');
+ $('linhas66').scrollLeft=0;
  $('linhas66').innerHTML='<table><thead><tr><th>Indicador</th>'+nomes.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+linhas.join('')+'</tbody></table>';
  function resultado(keys,min,dif){
-  const votos=keys.map(k=>vs[k].win).filter(Number.isFinite),saldo=votos.reduce((x,y)=>x+y,0);
-  if(!mesma||votos.length<min)return 'Inconclusivo';
-  if(!saldo)return 'Empate';
-  if(Math.abs(saldo)<dif||votos.filter(x=>x===Math.sign(saldo)).length<2)return 'Sem vantagem clara';
-  return 'Vantagem de '+nomes[saldo>0?0:1]
+  const usados=keys.filter(k=>vs[k].win!==null);
+  if(!mesma||usados.length<min)return 'Inconclusivo';
+  const pontos=nomes.map((_,i)=>usados.filter(k=>vs[k].win===i).length);
+  const [p,q]=[...pontos].sort((a,b)=>b-a);
+  if(p===q)return 'Empate';
+  if(p-q<dif||p<2)return 'Sem vantagem clara';
+  const i=pontos.indexOf(p);
+  return 'Vantagem de '+nomes[i]+' · '+p+' de '+usados.length+' critérios'
  }
  const keys=['tec','sol','apo','gr','atr'];
- const lista=arr=>arr.length<2?arr.join(''):arr.slice(0,-1).join(', ')+' e '+arr.at(-1);
- const termos={tec:'melhor pontuação técnica',sol:'maior solidez financeira',apo:'maior percentagem de recomendações de compra',gr:'rácio ganho/risco superior',atr:'menor oscilação relativa pelo ATR'};
- function horizonte(ks){
-  const res=resultado(ks,3,1);
-  if(!res.startsWith('Vantagem'))return res;
-  const lado=ks.reduce((n,k)=>n+vs[k].win,0)>0?1:-1;
-  return res+' · '+lista(ks.filter(k=>vs[k].win===lado).map(k=>vs[k].nome.toLowerCase()))
- }
+ const termos={tec:'análise técnica',sol:'solidez financeira',apo:'apoio dos analistas',gr:'ganho/risco',atr:'menor ATR relativo'};
  const razoes=nomes.map((t,i)=>{
-  const melhores=keys.filter(k=>vs[k].win===(i?-1:1)).map(k=>termos[k]+' ('+vs[k].txt[i]+')');
-  return melhores.length?'<p><b>'+t+'</b> apresenta '+lista(melhores)+'.</p>':''
+  const melhores=keys.filter(k=>vs[k].win===i).map(k=>termos[k]+' ('+vs[k].txt[i]+')');
+  return melhores.length?'<p><b>'+t+'</b> lidera em '+melhores.join(', ')+'.</p>':''
  }).join('');
- const extra=['pot','up'].map(k=>{const w=vs[k].win;if(!w)return '';
- const j=w===1?0:1;return '<p>'+vs[k].nome+' mais elevado em <b>'+nomes[j]+'</b> ('+vs[k].txt[j]+' contra '+vs[k].txt[1-j]+').</p>'}).join('');
- const missing=keys.filter(k=>vs[k].win==null).map(k=>vs[k].nome.toLowerCase());
+ const extra=['pot','up'].map(k=>{const j=vs[k].win;return j>=0&&j!=null?'<p>'+vs[k].nome+' mais elevado em <b>'+nomes[j]+'</b> ('+vs[k].txt[j]+').</p>':''}).join('');
+ const missing=keys.filter(k=>vs[k].win==null).map(k=>termos[k]);
  $('texto66').innerHTML='<strong>'+resultado(keys,4,2)+'</strong>'+
- (mesma?razoes+extra:'<p>A comparação exige sinais válidos e a mesma data de fecho para as duas ações.</p>')+
- (missing.length?'<small>Fora da conclusão por dados incompletos ou estimados · '+lista(missing)+'.</small>':'')+
- '<p><b>1–3 meses</b> · '+horizonte(['tec','m1','m3'])+'<br><b>3–12 meses</b> · '+horizonte(['m6','a1','apo'])+'<br><b>Mais de 12 meses</b> · Inconclusivo. É necessário analisar também lucros, dívida e avaliação ao longo de vários anos.</p>'+
- '<small>O ATR mede a amplitude das oscilações. Um alvo superior não garante maior retorno. A comparação não constitui uma recomendação de compra.</small>';
+ (mesma?razoes+extra+(missing.length?'<small>Critérios excluídos por falta de dados completos · '+missing.join(', ')+'.</small>':''):'<p>A comparação exige sinais válidos e a mesma data de fecho para todas as ações.</p>')+
+ '<p><b>1–3 meses</b> · '+resultado(['tec','m1','m3'],3,1)+'<br><b>3–12 meses</b> · '+resultado(['m6','a1','apo'],3,1)+'<br><b>Mais de 12 meses</b> · Inconclusivo. É necessário analisar lucros, dívida e avaliação ao longo de vários anos.</p>'+
+ '<small>A comparação é descritiva. Um alvo superior não garante maior retorno.</small>';
  $('info66').textContent=(D.demo?'Demonstração com dados fictícios · ':'')+par.map(a=>a.nome+' ('+a.t+', '+(a.data||'sem data')+')').join(' · ')
 }
 const memo66=new WeakMap();
@@ -2960,18 +2968,21 @@ async function serie66(a,m){
 }
 let spyDados66;
 async function grafico66(){
- const id=++token66,par=par66(),m=prazo66,box=$('graf66'),ref=$('ref66').checked;
+ const id=++token66,par=par66(),m=prazo66,box=$('graf66'),ref=$('ref66').checked,norm=$('norm67').checked;
+ $('jpg67').disabled=$('pdf67').disabled=true;
+ $('normNota').textContent=norm?'Base 100 relativa ao SPY. Acima de 100, a ação supera o SPY desde o início do período. Abaixo de 100, fica atrás.':'';
+
  box.textContent='A carregar as séries…';
  $('ctrl66').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.m===m)));
  try{
  const series=await Promise.all(par.map(a=>serie66(a,m)));
- const nomes=par.map(a=>a.t),cores=['#007469','#8240a5','#586d88'];
+ const nomes=par.map(a=>a.t),cores=['#007469','#8240a5','#c0520c','#245cbd','#bf2853'].slice(0,par.length);
  let notas=[];
- if(ref){
+ if(ref||norm){
   try{
    if(!spyDados66)spyDados66=new Map(D.spy66?await ficheiro25(D.spy66):JSON.parse($('spy66').textContent));
-   if(spyDados66.size){series.push({dados:spyDados66});nomes.push('SPY')}else throw Error()
-  }catch{notas.push('SPY indisponível.')}
+   if(spyDados66.size){series.push({dados:spyDados66});nomes.push('SPY');cores.push('#596a79')}else throw Error()
+  }catch{if(norm){if(id===token66)box.textContent='SPY indisponível. Desmarca a normalização para ver os preços em base 100.';return}notas.push('SPY indisponível.')}
  }
  if(id!==token66)return;
  const ds=[...series[0].dados.keys()].filter(d=>series.every(s=>s.dados.get(d)>0));
@@ -2983,6 +2994,11 @@ async function grafico66(){
  const datas=m?ds.slice(Math.max(0,ds.findLastIndex(d=>d<=base))):ds;
  if(datas.length<2)throw Error();
  const vals=series.map(s=>datas.map(d=>100*s.dados.get(d)/s.dados.get(datas[0])));
+ if(norm){
+  const benchmark=vals.pop();
+  for(const v of vals)for(let i=0;i<v.length;i++)v[i]=100*v[i]/benchmark[i];
+  if(ref)vals.push(benchmark.map(()=>100));else nomes.pop()
+ }
  if(series.some(s=>s.parcial))notas.push('Usou-se o histórico local disponível.');
  const w=box.clientWidth<550?380:820,h=215,n=datas.length;
  let lo=100,hi=100;
@@ -3003,15 +3019,112 @@ async function grafico66(){
   $('leg66').innerHTML=date(datas[i])+vals.map((v,j)=>'<span style="color:'+cores[j]+'">'+e(nomes[j])+' '+num(v[i])+' ('+(v[i]>=100?'+':'')+num(v[i]-100)+'%)</span>').join('')
  }
  const el=box.querySelector('svg');el.onpointermove=ev=>{const r=el.getBoundingClientRect();ler(Math.max(0,Math.min(n-1,Math.round(((ev.clientX-r.left)*w/r.width-55)/(w-68)*(n-1)))))};
- el.onpointerleave=()=>ler(n-1);ler(n-1)
- }catch{if(id===token66)box.textContent='Sem histórico comum suficiente. Seleciona outro período ou tenta novamente.'}
+ el.onpointerleave=()=>ler(n-1);ler(n-1);box.final67=()=>ler(n-1)
+ }catch{if(id===token66)box.textContent='Sem histórico comum suficiente. Seleciona outro período ou tenta novamente.'}finally{if(id===token66)$('jpg67').disabled=$('pdf67').disabled=false}
 }
 for(const [m,k] of [[1,'1M'],[3,'3M'],[6,'6M'],[12,'1A'],[36,'3A'],[60,'5A'],[0,'Máx.']]){
  const b=document.createElement('button');b.textContent=k;b.dataset.m=m;b.onclick=()=>{prazo66=m;grafico66()};$('ctrl66').insertBefore(b,$('ref66').parentElement)
 }
-$('ref66').onchange=grafico66;
+$('ref66').onchange=$('norm67').onchange=grafico66;
+function pdf67(jpg,w,h){
+ const chunks=[],offset=[0],encoder=new TextEncoder();let size=0;
+ const put=x=>{const b=typeof x==='string'?encoder.encode(x):x;chunks.push(b);size+=b.length};
+ const obj=(n,str)=>{offset[n]=size;put(n+' 0 obj\\n'+str+'\\nendobj\\n')};
+ put('%PDF-1.4\\n');
+ obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+ obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+ const height=Math.round(h*595/w);
+ obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 '+height+'] /Resources << /XObject << /Img 4 0 R >> >> /Contents 5 0 R >>');
+ offset[4]=size;put('4 0 obj\\n<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\\nstream\\n');
+ put(jpg);put('\\nendstream\\nendobj\\n');
+ const ops='q 595 0 0 '+height+' 0 0 cm /Img Do Q';
+ obj(5,'<< /Length '+ops.length+' >>\\nstream\\n'+ops+'\\nendstream');
+ const start=size;
+ put('xref\\n0 6\\n0000000000 65535 f \\n');
+ for(const x of offset.slice(1))put(String(x).padStart(10,'0')+' 00000 n \\n');
+ put('trailer\\n<< /Size 6 /Root 1 0 R >>\\nstartxref\\n'+start+'\\n%%EOF');
+ return new Blob(chunks,{type:'application/pdf'})
+}
+async function exportar67(pdf){
+ const cv=document.createElement('canvas'),ctx=cv.getContext('2d'),W=1100;
+ const tasks=[],ink='#15374c',green='#00695d';
+ const nome='Comparacao_'+escolha66.join('_').replace(/[^a-z0-9_.-]/gi,'_')+'_'+$('ctrl66').querySelector('[aria-pressed=true]').textContent.replace('.','');
+ const font=(s,b)=>(b?'bold ':'')+s+'px Arial, sans-serif';
+ function wrap(txt,w,s,b){
+  ctx.font=font(s,b);const lines=[];
+  for(const p of txt.split('\\n')){
+   let row='';
+   for(const word of p.trim().split(/\\s+/)){
+    if(row&&ctx.measureText(row+' '+word).width>w){lines.push(row);row=''}
+    row+=(row?' ':'')+word
+   }
+   if(row)lines.push(row)
+  }return lines
+ }
+ function rect(x,y,w,h,c){tasks.push(()=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)})}
+ function write(t,x,y,s=16,b=false,c=ink,w=1020){
+  tasks.push(()=>{ctx.font=font(s,b);ctx.fillStyle=c;ctx.fillText(t,x,y,w)})
+ }
+ let y=47;
+ rect(0,0,W,78,ink);write($('titulo66').textContent,40,y,27,true,'white');y=107;
+ function para(t,s=16,b=false,c=ink){
+  for(const l of wrap(t,1010,s,b)){write(l,40,y,s,b,c);y+=s+5}y+=5
+ }
+ para($('info66').textContent,15);y+=5;
+ for(const el of $('texto66').children)para(el.innerText,el.tagName==='STRONG'?22:16,el.tagName==='STRONG',el.tagName==='STRONG'?green:ink);
+ y+=9;
+ para('Evolução · '+$('ctrl66').querySelector('[aria-pressed=true]').textContent+($('norm67').checked?' · Relativa ao S&P 500 (SPY)':' · Base 100'),20,true,green);
+ if($('normNota').textContent)para($('normNota').textContent,15);
+ const svg=$('graf66').querySelector('svg');
+ let img=null,src;
+ if(svg){
+  $('graf66').final67();
+  let x=40;
+  for(const el of $('leg66').querySelectorAll('span')){
+   if(x+335>1070){x=40;y+=23}
+   write(el.textContent,x,y,16,true,el.style.color,321);x+=338
+  }
+  y+=12;
+  const copy=svg.cloneNode(true);
+  copy.setAttribute('xmlns','http://www.w3.org/2000/svg');
+  copy.querySelector('#cursor66')?.remove();
+  const height=Math.round(1020*215/copy.viewBox.baseVal.width),top=y;
+  copy.setAttribute('width',1836);copy.setAttribute('height',Math.round(height*1.8));
+  img=new Image();src=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml'}));img.src=src;
+  tasks.push(()=>ctx.drawImage(img,40,top,1020,height));y+=height+14;
+  para($('graf66').querySelector('small').textContent,14)
+ }else para($('graf66').innerText);
+ y+=4;
+ const width=790/escolha66.length;
+ for(const [i,tr] of [...$('linhas66').querySelectorAll('tr')].entries()){
+  const rows=[...tr.cells].map((td,k)=>wrap(td.innerText,(k?width:230)-16,15,true));
+  const hh=13+Math.max(...rows.map(row=>row.length))*19;
+  rect(40,y,1020,hh,i?(i%2?'#eff5f7':'#ffffff'):ink);
+  rows.forEach((row,k)=>{
+   const x=k?270+(k-1)*width:40,win=tr.cells[k].classList.contains('bom66');
+   if(win)rect(x,y,width,hh,'#d6f2e8');
+   row.forEach((line,j)=>write(line,x+8,y+21+19*j,15,!i||win||!k,!i?'#ffffff':win?green:ink,(k?width:230)-16))
+  });
+  y+=hh
+ }
+ y+=25;para('Verde · Valor mais favorável da linha.   * Estimativa parcial.   — Dados indisponíveis.',14);
+ para($('miolo66').querySelector('details p').textContent,14);
+ para($('miolo66').querySelector('details p+p').textContent,14);
+ try{
+  if(img)await img.decode();
+  cv.width=W*2;cv.height=Math.ceil(y+18)*2;ctx.scale(2,2);ctx.fillStyle='white';ctx.fillRect(0,0,W,y+18);
+  tasks.forEach(f=>f());
+  const jpg=await new Promise(resolve=>cv.toBlob(resolve,'image/jpeg',.95));
+  if(!jpg)throw Error();
+  const out=pdf?pdf67(new Uint8Array(await jpg.arrayBuffer()),cv.width,cv.height):jpg;
+  const link=document.createElement('a');link.href=URL.createObjectURL(out);link.download=nome+(pdf?'.pdf':'.jpg');
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+ }finally{if(src)URL.revokeObjectURL(src)}
+}
+for(const id of ['jpg67','pdf67'])$(id).onclick=()=>exportar67(id==='pdf67').catch(()=>alert('Não foi possível exportar. Tenta novamente num navegador atualizado.'));
+
 $('ver66').onclick=()=>{
- const par=par66();if(par.length!==2||par.some(a=>!a))return;
+ const par=par66();if(par.length<2||par.length>5||par.some(a=>!a))return;
  $('titulo66').textContent=escolha66.join('  ×  ');resumo66(par);
  $('duelo66').showModal();$('duelo66').scrollTop=0;grafico66()
 };
