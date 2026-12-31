@@ -1728,7 +1728,12 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 #formGraf27{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#eef8f7;border-left:4px solid #007568;padding:10px;margin:8px 0}
 #formGraf27 select{max-width:100%}#ver27{margin-left:auto}
 #tab:not(.res26) table{min-width:1450px}
-#tab:not(.res26){overflow-x:auto}
+#tab:not(.res26){overflow:visible}
+#tab:not(.res26) thead{position:sticky;top:var(--topo87,0px);z-index:5}
+@media screen and (max-width:1500px){
+ #tab:not(.res26){overflow-x:auto}
+ #tab:not(.res26) thead{position:relative;top:auto;transform:translateY(var(--deslocamento87,0px))}
+}
 #tab .analiseVotos.mensal,.analiseVotos.mensal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;max-width:180px;margin:auto;text-align:center;color:#14394a;font-size:12px;line-height:1.3}
 .mensal .mesA{background:#eef3f7;border-radius:5px;padding:3px 0}
 .mensal .mesA+.mesA{background:#ddf4ef;color:#07594e}
@@ -1908,7 +1913,12 @@ function mostrarMercado(x){
  #mercadoVix svg{display:block;width:100%;height:80px;touch-action:pan-y}
  @media(max-width:620px){#mercadoVix .regMerc{grid-template-columns:1fr auto}#mercadoVix .regMerc span:first-child{grid-column:1/-1}}
 #tab:not(.res26) table{min-width:1450px}
-#tab:not(.res26){overflow-x:auto}
+#tab:not(.res26){overflow:visible}
+#tab:not(.res26) thead{position:sticky;top:var(--topo87,0px);z-index:5}
+@media screen and (max-width:1500px){
+ #tab:not(.res26){overflow-x:auto}
+ #tab:not(.res26) thead{position:relative;top:auto;transform:translateY(var(--deslocamento87,0px))}
+}
 #tab .analiseVotos.mensal,.analiseVotos.mensal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;max-width:180px;margin:auto;text-align:center;color:#14394a;font-size:12px;line-height:1.3}
 .mensal .mesA{background:#eef3f7;border-radius:5px;padding:3px 0}
 .mensal .mesA+.mesA{background:#ddf4ef;color:#07594e}
@@ -2698,6 +2708,34 @@ let setorInteiro=false;
 
 $('abrirSetor').onclick=()=>{setorInteiro=!setorInteiro;render()};
 function pts(x){return x==null?'—':x>0?'+'+x:String(x)}
+// A tabela larga conserva o seu próprio eixo horizontal em ecrãs estreitos.
+function cabecalho87(){
+ const tab=$('tab');
+ if(!tab||tab.classList.contains('res26'))return;
+ const tabela=tab.querySelector('table'),cab=tabela?.tHead;
+ if(!cab)return;
+ const faixa=$('faixa66'),topo=faixa&&!faixa.hidden?faixa.offsetHeight:0;
+ const lateral=window.matchMedia('(max-width:1500px)').matches;
+ let dy=0;
+ if(lateral){
+  const rect=tabela.getBoundingClientRect();
+  dy=Math.max(0,Math.min(topo-rect.top,rect.height-cab.offsetHeight))
+ }
+ const set=(key,n)=>{const v=n+'px';if(tab.style.getPropertyValue(key)!==v)tab.style.setProperty(key,v)};
+ set('--topo87',topo);set('--deslocamento87',dy)
+}
+let pendente87=false;
+function agendar87(){
+ if(pendente87)return;
+ pendente87=true;
+ requestAnimationFrame(()=>{pendente87=false;cabecalho87()})
+}
+window.addEventListener('scroll',agendar87,{passive:true});
+window.addEventListener('resize',agendar87);
+if(typeof ResizeObserver!=='undefined'){
+ const obs87=new ResizeObserver(agendar87);
+ for(const el of [$('tab'),$('faixa66'),document.body])if(el)obs87.observe(el)
+}
 let simples26=true,pag26=0;
 const tam26=50;
 try{simples26=localStorage.getItem('sp500.vista26')!=='completa'}catch{}
@@ -2803,6 +2841,7 @@ function render(pagina=0){
    if(ev.target.closest('.campoFin,.campoCap,.analiseVotos'))ficha(D.acoes.find(a=>a.t===t));else detalhe(t)
   }
  }
+ agendar87();
 }
 const explica={
  'Ombro-cabeça-ombro':'Três máximos, com o central mais alto. A projeção subtrai à linha de pescoço a distância até à cabeça.',
