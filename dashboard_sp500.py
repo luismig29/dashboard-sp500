@@ -721,7 +721,134 @@ def horizonte(ind,tend,s):
     medio = tend=="Alta" or s>0
     return "Ambos" if curto and medio else "Curto prazo" if curto else "Médio prazo" if medio else None
 
-def janelas27(c,h,l):
+def padroes73(c,h,l,v):
+    """Padrões recentes. O canal termina sempre antes da sessão de rutura."""
+    n=len(c)
+    if n<6:return []
+    # Ajustar em conjunto todos os comprimentos, sem voltar a calcular por janela.
+    duracoes=np.r_[6:26,28,32,36,40,45,50,55,60]
+    dias=np.arange(0,11)
+    tam=np.repeat(duracoes,len(dias))
+    fim=n-1-np.tile(dias,len(duracoes))
+    ok=fim>=tam-1
+    tam,fim=tam[ok],fim[ok]
+    ini=fim-tam+1
+    x=np.arange(tam.max())[None,:]
+    idx=np.minimum(ini[:,None]+x,n-1)
+    usar=x<tam[:,None]
+    # Duas zonas de contacto afastadas. O canal deve conter os preços intermédios.
+    def fronteira(serie,sign):
+        z=serie[idx]*sign
+        a=np.where(x*3<tam[:,None],z,-np.inf).argmax(axis=1)
+        b=np.where(usar & (x*3>=2*(tam[:,None]-1)),z,-np.inf).argmax(axis=1)
+        slope=(serie[ini+b]-serie[ini+a])/(b-a)
+        base=serie[ini+a]-slope*a
+        erro=np.where(usar,z-sign*(base[:,None]+slope[:,None]*x),0).max(axis=1)
+        return base,slope,erro
+    sup,ds,es=fronteira(h,1)
+    inf,di,ei=fronteira(l,-1)
+    largura=sup-inf
+    final=largura+(ds-di)*(tam-1)
+    delta=ds*(tam-1)
+    deltaI=di*(tam-1)
+    valido=(largura>.018*c[ini])&(largura<.30*c[ini])&(es<=.13*largura)&(ei<=.13*largura)
+    valido &= (np.minimum(abs(h[ini]-sup),abs(l[ini]-inf))<=.13*largura)
+    # Exigir oscilações entre os dois lados do canal, em vez de uma deriva linear.
+    meio=(sup+inf)[:,None]/2+(ds+di)[:,None]*x/2
+    faixa=largura[:,None]+(ds-di)[:,None]*x
+    dist=c[idx]-meio
+    lado=np.where(usar & (abs(dist)>.12*faixa),np.sign(dist),0)
+    ultimo=np.maximum.accumulate(np.where(lado!=0,x,0),axis=1)
+    seq=np.take_along_axis(lado,ultimo,axis=1)
+    alternancias=(seq[:,1:]*seq[:,:-1]<0).sum(axis=1)
+    convergente=(final>.15*largura)&(final<=.8*largura)
+    # Evitar confundir uma fronteira horizontal com uma cunha.
+    piso=.10*largura
+    # As cunhas mantêm as durações e os critérios da v73.
+    cunha=valido & (alternancias>=3) & np.isin(tam,[8,9,10,11,12,13,14,15,16,18,20,22,25,28,32,36,40,45,50,55,60])
+    cunha &= convergente&(((delta>piso)&(deltaI>piso))|((delta<-piso)&(deltaI<-piso)))
+    # Uma pausa curta admite duas alternâncias e um canal quase horizontal.
+    pausa=valido & (tam<=25) & (alternancias>=2) & ~cunha
+    flamula=pausa & convergente & (delta<-.05*largura) & (deltaI>.05*largura)
+    bandeira=pausa & ~flamula & (abs(final-largura)<=.28*largura)
+    inclinacao=(delta+deltaI)/2
+    saida=[]
+    for j in np.flatnonzero(valido&(cunha|flamula|bandeira))[::-1]:
+        a,b=int(ini[j]),int(fim[j])
+        dur=b-a+1
+        vols=v[a:b+1]
+        if not np.isfinite(vols).all() or vols.min()<=0:continue
+        if vols[-(dur//2):].mean()>=vols[:dur//2].mean():continue
+        top,base=float(sup[j]),float(inf[j])
+        u,d=float(ds[j]),float(di[j])
+        linhas=[[[a-n+1,round(y,4)],[b-n+1,round(y+m*(b-a),4)]] for y,m in ((top,u),(base,d))]
+        inicio=a
+        altura=float(largura[j])
+        if cunha[j]:
+            sinal=1 if u<0 else -1
+            nome="Cunha descendente" if sinal==1 else "Cunha ascendente"
+        else:
+            if a<3 or dur>25:continue
+            # Mastro direcional, com movimento de pelo menos 6% e consolidação limitada.
+            polo=None
+            for lado in (1,-1):
+                if bandeira[j] and lado*inclinacao[j]>.08*altura:continue
+                # Permitir que a pausa comece no extremo ou na sessão seguinte.
+                z=a if lado*(c[a]-c[a-1])>=0 else a-1
+                if z<3:continue
+                if lado*(c[z]-(top if lado>0 else base))<-.45*altura:continue
+                k=max(0,z-15)
+                t=z-3-int(np.argmin(lado*c[k:z-2][::-1]))
+                mov=lado*(c[z]-c[t])
+                if mov<max(.06*c[t],1.25*altura):continue
+                if mov<.60*np.abs(np.diff(c[t:z+1])).sum():continue
+                recuo=c[z]-l[a:b+1].min() if lado>0 else h[a:b+1].max()-c[z]
+                if recuo>.60*mov or recuo<0:continue
+                if not np.isfinite(v[t+1:z+1]).all() or v[t+1:z+1].mean()<vols.mean():continue
+                polo=(lado,t,float(mov))
+                break
+            if polo is None:continue
+            sinal,inicio,altura=polo
+            nome=("Flâmula" if flamula[j] else "Bandeira")+(" de alta" if sinal>0 else " de baixa")
+            linhas.append([[inicio-n+1,float(c[inicio])],[z-n+1,float(c[z])]])
+        alvo=None
+        estado="Em formação"
+        if b<n-1:
+            r=b+1
+            teto,chao=top+dur*u,base+dur*d
+            if teto<=chao:continue
+            nivel=teto if sinal>0 else chao
+            if sinal*(c[r]-nivel)<=0:continue
+            if not cunha[j] and sinal*(c[r]-c[b])<=0:continue
+            pos=len(saida)
+            saida.append((inicio,b,nome,None))
+            # Reentrada no canal ou alvo já tocado, inclusive intradiariamente.
+            bruto=nivel+sinal*altura
+            if bruto<=0 or np.any(sinal*(c[r:]-nivel)<=0):continue
+            if (h[r:].max()>=round(bruto,2) if sinal>0 else l[r:].min()<=round(bruto,2)):continue
+            if not np.isfinite(v[r]) or v[r]<1.2*vols.mean():
+                estado="Rutura sem confirmação de volume"
+            else:
+                alvo=round(bruto,2)
+                if alvo<=0 or sinal*(alvo-round(float(c[-1]),2))<=0:continue
+                estado="Rutura confirmada"
+            linhas[0][-1]=[r-n+1,round(teto,4)]
+            linhas[1][-1]=[r-n+1,round(chao,4)]
+        info={}
+        if not cunha[j]:
+            info["pausa74"]=dur
+            info["mov74"]=round(100*sinal*altura/c[inicio],2)
+            if b<n-1:
+                info["nivel74"]=round(float(nivel),3)
+                if np.isfinite(v[r]):info["volume74"]=round(float(v[r]/vols.mean()),2)
+        item=(inicio,b,nome,dict(nome=nome,s=sinal,alvo=alvo,linhas=linhas,estado73=estado,**info))
+        if b<n-1:saida[pos]=item
+        else:saida.append(item)
+    return saida
+
+
+def janelas27(c,h,l,v=None):
+    recentes=[] if v is None else padroes73(c.values,h.values,l.values,v.values)
     p=float(c.iloc[-1])
     fim=c.index[-1]
     itens=[]
@@ -742,7 +869,19 @@ def janelas27(c,h,l):
             if alvo is not None and (alvo<=0 or (alvo-round(p,2))*sinal<=0):alvo=None
             itens.append(dict(m=meses,nome=nome,alvo=alvo,s=sinal,
                         linhas=linhas_formacao(H,L,nome,(T,F),largura)))
-        if not encontrou:itens.append(dict(m=meses,nome="Sem formação clara",alvo=None,linhas=[]))
+        # Uma projeção por tipo em cada janela. Preferir o maior alvo ativo.
+        novos={}
+        # Fixar a consolidação mais longa para cada rutura antes de avaliar o volume.
+        vistos=set()
+        for inicio,fim73,nome73,form in recentes:
+            if inicio<i or (fim73,nome73) in vistos:continue
+            vistos.add((fim73,nome73))
+            if form is None:continue
+            atual=novos.get(form["nome"])
+            if atual is None or (form["alvo"] or 0)>(atual["alvo"] or 0):
+                novos[form["nome"]]=form
+        itens.extend(dict(f,m=meses) for f in novos.values())
+        if not encontrou and not novos:itens.append(dict(m=meses,nome="Sem formação clara",alvo=None,linhas=[]))
     # Desempate a favor da janela mais longa.
     return sorted(itens,key=lambda x:(x["alvo"] or 0,x["m"]),reverse=True)
 
@@ -773,7 +912,7 @@ def analisar(df):
         return dict(serie=False,decisao="Sem dados",tecnica="Sem dados",pontos=None,formacao="Indicadores indefinidos ou sem volume",data=str(c.index[-1].date()),preco=float(p))
     pontos = sum(x[2] for x in ind) + {"Alta":2,"Lateral":0,"Baixa":-2}[tend] + 2*s
     dec = "Compra forte" if pontos>=7 else "Compra" if pontos>=3 else "Manter" if pontos>=-2 else "Venda"
-    janelas=janelas27(c,h,l)
+    janelas=janelas27(c,h,l,v)
     principal=janelas[0]
     if principal["alvo"] is not None:
         alvo=principal["alvo"]
@@ -1463,6 +1602,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <p>ATR 14 (%) mede a amplitude diária pelo método de Wilder, em percentagem do preço. O potencial em ATR divide o potencial percentual pelo ATR percentual e indica a distância ao alvo em unidades de volatilidade. Um valor alto pode significar um alvo mais distante. O ganho/risco compara a distância ao alvo com a distância ao stop. Cada limite (&gt; 1, ≥ 1,5 ou ≥ 2) exige um alvo acima do preço e um stop inferior. O volume diário corresponde à última sessão considerada fechada. A seta compara esse volume com a média das 10 sessões anteriores, excluindo o próprio dia. A cotação pode ser mais recente. O volume do dia entra a partir das 16h30 de Nova Iorque nos EUA e das 18h00 de Paris na Europa. Sem 10 sessões anteriores ou com média nula, a variação fica indisponível. O montante negociado é uma aproximação pelo fecho ajustado vezes o volume.</p>
 <p><b>Rentabilidade</b> · A tabela abre em YTD. Escolhe o prazo no cabeçalho e clica no valor para ver os dez períodos. A ordenação e o filtro «Rentabilidade selecionada» seguem o seletor. Combina filtros de prazos fixos em «Filtrar colunas». Os resumos setoriais, a Watch List e «Supera setor» continuam em YTD.</p><p>A Watch List abre com todas as ações marcadas. Podes ativar os filtros sem apagar as escolhas. A caixa mostra sempre a lista completa. O retorno YTD é a média simples dos retornos disponíveis no ano da referência, na moeda de cada ação, com o mesmo peso para todas. As datas das últimas cotações podem variar. A diferença compara essa média com o SPY em pontos percentuais. O sino compara decisões válidas ao carregar a página ou atualizar uma ação externa. Os avisos ficam neste navegador até serem lidos. O filtro de índice inclui a lista fixa. Limpa os filtros para voltar ao universo completo.</p>
 <p>As barras comparam o mês anterior com o atual. Passa o cursor sobre as barras para consultar as contagens por categoria. Um travessão indica dados indisponíveis. A percentagem de compra serve para ordenar. A média e o número de opiniões servem para confirmar a Compra forte. A coluna dos analistas indica a opinião mais votada no período atual. Em caso de empate, mostra cada opinião empatada. A classificação automática continua a usar a média de consenso.</p>
+<p><b>Bandeiras, flâmulas e cunhas</b> · As linhas delimitam a consolidação. Nas bandeiras e flâmulas, o mastro exige um movimento de pelo menos 6% em 3 a 15 sessões. A pausa dura de 6 a 25 sessões, com pelo menos duas alternâncias e recuo máximo de 60% do mastro. Na bandeira os limites são quase paralelos. Na flâmula convergem. A direção indica uma possível continuação do movimento inicial. As cunhas usam a amplitude inicial. O volume médio deve diminuir na consolidação. Só há alvo se o fecho romper a linha na direção esperada com volume pelo menos 20% acima da média da formação. A projeção parte da linha rompida. São consideradas ruturas das últimas dez sessões. Um toque no alvo ou um fecho de regresso ao nível rompido anula a projeção. São critérios experimentais, sem probabilidade de sucesso estimada.</p>
 <p>Potencial bruto = (preço alvo ÷ preço atual − 1) × 100, calculado separadamente para a formação e para a média dos analistas. Comparam-se 1, 3 e 6 meses de calendário. Os extremos usam 2, 4 e 5 sessões de cada lado, respetivamente. A rutura de retângulo usa até 40 sessões anteriores dentro da janela. O maior alvo ativo tem prioridade e os empates favorecem a janela longa. Sem alvo ativo, a coluna Preço alvo indica a direção da formação. Sinais opostos aparecem como «Mista». «Indefinida» indica uma formação sem direção confirmada. Sem formação, mostra-se a tendência de Alta ou Baixa das médias de 50 e 200 sessões. Se for lateral ou desconhecida, aparece --. A direção descreve o padrão, mesmo que a projeção já tenha sido atingida. O potencial técnico fica em --. O máximo de 52 semanas fica na sua própria coluna. O ganho/risco e o potencial em ATR usam o alvo apresentado. A pontuação continua a usar 120 sessões. Valores negativos indicam queda. O travessão indica dados insuficientes ou ausência de alvo. Sem prazo, custos, impostos ou efeito cambial. Não há garantia de lucro.</p>
 <p>Cada setor mostra até 10 ações, primeiro as de Compra forte e depois as de Compra, pela ordem indicada. Os filtros de coluna combinam-se entre si e com os restantes filtros. A ordenação escolhida muda só a apresentação das linhas. Os valores em falta ficam no fim. O limite de ganho/risco aplica-se também à Watch List e à pesquisa. Usa o valor antes do arredondamento e exclui ações sem rácio. O navegador guarda a vista, a ordem e os filtros de coluna. A vista Resumo destaca os principais indicadores. A vista Completa mostra todas as colunas. O CSV abrange todas as páginas filtradas. As ações ★ da lista fixa que passam nos filtros podem aparecer fora das dez primeiras. A seta mede lugares ganhos ou perdidos entre todas as ações analisadas do setor, incluindo entradas e saídas. A sessão de referência segue o calendário do SPY. Os totais incluem ações fora do índice. YTD mede a variação desde o último fecho do ano anterior até à última sessão comum. Cada caixa compara os fechos ajustados do ETF setorial e do SPY, que acompanha o S&amp;P 500. A diferença é expressa em pontos percentuais (p.p.). A comparação de cada ação usa a rentabilidade na sua moeda local. Seleciona uma linha para ver os indicadores.</p></details></dialog><p id=info></p><details id=qDados><summary id=qTitulo></summary><div id=qConteudo></div></details><dialog id=rent15 aria-labelledby="titulo15"><div id=conteudo15></div></dialog><dialog id=pontos17 aria-labelledby=tit17><form method=dialog><button style="float:right">Fechar ×</button></form><div id=resumo17></div></dialog><dialog id=hist14><form method=dialog><button style="float:right">Fechar ×</button></form><div id=hCorpo></div></dialog><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><h2 style="margin:8px 0">Setores <button id=setores26 aria-controls="sec"></button></h2><div class=g id=sec></div>
 <button id=watch></button><small id=memoria role=status></small>
@@ -1652,7 +1792,7 @@ function fmtYtd(x,unidade='%'){
  if(!Number.isFinite(x))return '—';
  return `<b class="${x<0?'n':x>0?'p':''}">${x>0?'+':''}${x.toFixed(2).replace('.',',')}${unidade}</b>`
 }
-$('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO · Cotações e sinais fictícios. Estatísticas históricas reais da versão 13.</b> ':'')+`S&amp;P 500 (SPY) YTD · ${fmtYtd(D.sp)}. <small>Alvos 1M/3M/6M · v72</small> · Regras automáticas; não é aconselhamento financeiro.`;
+$('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO · Cotações e sinais fictícios. Estatísticas históricas reais da versão 13.</b> ':'')+`S&amp;P 500 (SPY) YTD · ${fmtYtd(D.sp)}. <small>Alvos 1M/3M/6M · v74</small> · Regras automáticas; não é aconselhamento financeiro.`;
 const estado=$('estado');
 estado.innerHTML='<b>'+D.analisadas+' de '+D.total+' ações analisadas</b> · Atualizado em '+e(D.gerado);
 for(const s of D.setores){const d=document.createElement('div');d.className='c';d.innerHTML=`<b>${e(s.nome)}</b><br>Setor (${e(s.etf)}) YTD · ${fmtYtd(s.ytd)}<br>S&amp;P 500 (SPY) YTD · ${fmtYtd(s.referencia)}<br>Diferença · ${fmtYtd(s.rel,' p.p.')}<br><span class="batem">${s.batem==null?'Comparação indisponível':s.batem+' ações superam o setor'}</span><br><span class="sinais"><b>Compra forte · ${s.fortes}</b><br>Compra · ${s.compras}</span>`;d.onclick=()=>mostrar(s.nome);$('sec').appendChild(d)}
@@ -2095,13 +2235,19 @@ function resumoAlvo27(a){
    return '<span class="alvo27"><b>'+formas.filter(x=>x.s).map(x=>e(x.nome)+' · '+x.m+'M').join('<br>')+'</b> '+mais27(a)+'</span>'
   }
  }
- return '<span class="alvo27"><b>'+e(f.nome)+' · '+f.m+'M</b> '+mais27(a)+'</span>'
+ return '<span class="alvo27"><b>'+e(f.nome)+' · '+f.m+'M</b> '+mais27(a)+(f.estado73&&f.alvo==null?'<small>'+e(f.estado73)+'</small>':'')+'</span>'
+}
+function leitura74(f){
+ if(!f.pausa74)return '';
+ const mov=(f.mov74>0?'+':'')+num(f.mov74)+'%';
+ const fase=f.nivel74==null?'À espera de rutura':('Nível rompido '+num(f.nivel74)+' · Volume '+num(f.volume74)+'× a média da pausa');
+ return '<small>Mastro '+mov+' · Pausa de '+f.pausa74+' sessões · '+fase+'</small>'
 }
 function comparar27(a){
  const lista=a.janelas27||[];
  const op=$('opcoes27');
  op.innerHTML='<h2>'+e(a.t)+' · Formações e alvos</h2><p>Fecho de '+e(a.data)+' · '+num(a.preco)+' '+e(a.moeda)+'</p>'+
- [1,3,6].map(m=>'<h3>'+m+'M</h3>'+lista.map((x,i)=>x.m!==m?'':`<div class="item27"><div><b>${e(x.nome)}</b>${x.alvo!=null&&x.alvo===a.alvo?'<small>Maior alvo</small>':''}</div><div>${x.alvo==null?(semAlvo71(x)):'<b>'+num(x.alvo)+' '+e(a.moeda)+'</b><br>'+pct(100*(x.alvo/a.preco-1))}</div><button data-form="${i}">Ver gráfico</button></div>`).join('')).join('')+
+ [1,3,6].map(m=>'<h3>'+m+'M</h3>'+lista.map((x,i)=>x.m!==m?'':`<div class="item27"><div><b>${e(x.nome)}</b>${x.estado73?'<small>'+e(x.estado73)+'</small>':''}${leitura74(x)}${x.alvo!=null&&x.alvo===a.alvo?'<small>Maior alvo</small>':''}</div><div>${x.alvo==null?(semAlvo71(x)):'<b>'+num(x.alvo)+' '+e(a.moeda)+'</b><br>'+pct(100*(x.alvo/a.preco-1))}</div><button data-form="${i}">Ver gráfico</button></div>`).join('')).join('')+
  '<p>O maior alvo é a projeção mais alta. A probabilidade de atingir esse preço não foi estimada. A pontuação mantém a regra de 120 sessões.</p>';
  for(const b of op.querySelectorAll('button'))b.onclick=()=>{
   $('comparar27').close();a.escolha27=+b.dataset.form;detalhe(a.t)
@@ -2116,7 +2262,7 @@ function indicador27(a,meses,selecao){
  const box=$('formGraf27');
  if(!f){box.textContent='Sem análise para este período.';return {linhas:[],alvo:null}}
  const titulo=meses===m?m+'M':'Últimos 6M';
- box.innerHTML='<strong>'+titulo+' · '+e(f.nome)+'</strong><span>'+(f.alvo!=null?'Alvo '+num(f.alvo)+' '+e(a.moeda)+' · '+pct((f.alvo/a.preco-1)*100):semAlvo71(f))+'</span>'+
+ box.innerHTML='<strong>'+titulo+' · '+e(f.nome)+'</strong>'+(f.estado73?'<small>'+e(f.estado73)+'</small>':'')+'<span>'+(f.alvo!=null?'Alvo '+num(f.alvo)+' '+e(a.moeda)+' · '+pct((f.alvo/a.preco-1)*100):semAlvo71(f))+'</span>'+leitura74(f)+
  (grupo.length>1?'<select aria-label="Formação nesta janela" id="escolher27">'+grupo.map(x=>'<option value="'+lista.indexOf(x)+'" '+(x===f?'selected':'')+'>'+e(x.nome)+'</option>').join('')+'</select>':'')+
  '<button id="ver27">Comparar 1M · 3M · 6M</button>';
  $('ver27').onclick=()=>comparar27(a);
