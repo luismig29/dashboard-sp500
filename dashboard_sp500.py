@@ -318,7 +318,7 @@ def medidas(d):
     return dict(atrPct=round(100*atr/c[-1],4),vol20=round(float(d.Volume.tail(20).mean())),
                 valor20=round(float((d.Close*d.Volume).tail(20).mean())))
 
-# Dados locais separados da demonstração. Os preços em cache são apenas informativos.
+# Dados locais separados da demonstração. Validar a sessão do histórico recuperado antes de gerar sinais.
 import gzip, hashlib
 RAIZ=pathlib.Path(__file__).resolve().parent
 LOCAL=RAIZ/(".dashboard_demo" if DEMO else ".dashboard_local")
@@ -380,6 +380,9 @@ def fechar(d,t):
 
 def recuperar_precos(px,ticks):
     CACHE.clear()
+    motivos75={}
+    try:picos75=json.loads((LOCAL/"picos69.json").read_text()) if not DEMO else {}
+    except (OSError,ValueError):picos75={}
     for t in dict.fromkeys(ticks):
         arq=LOCAL/"precos"/(hashlib.sha256(t.encode()).hexdigest()+".csv.gz")
         d=fechar(px.pop(t,None),t)
@@ -391,6 +394,12 @@ def recuperar_precos(px,ticks):
         if anterior is not None and (d is None or d.index[-1]<anterior.index[-1] or (len(d)<MIN_SESSOES<=len(anterior) and d.index[-1]==anterior.index[-1])):
             px[t]=anterior
             CACHE.add(t)
+            causa="sem resposta válida" if d is None else ("resposta anterior ao histórico" if d.index[-1]<anterior.index[-1] else "resposta demasiado curta")
+            motivos75[causa]=motivos75.get(causa,0)+1
+            PICOS69.pop(t,None)
+            pico=picos75.get(t) if isinstance(picos75,dict) else None
+            if isinstance(pico,list) and len(pico)==3 and pico[2]==str(anterior.index[-1].date()) and isinstance(pico[0],(int,float)) and pico[0]>=anterior.High.max():
+                PICOS69[t]=pico[:2]
         elif d is not None:
             px[t]=d
             if not DEMO:
@@ -400,11 +409,48 @@ def recuperar_precos(px,ticks):
                         arq.with_suffix(".ref25" if t in PRIORIDADE else ".max20").unlink(missing_ok=True)
                         atomico(arq.with_suffix(".max20" if t in PRIORIDADE else ".ref25"),b"25")
                 except OSError as exc: INCIDENTES.append(f"{t} · falha ao guardar cache ({exc})")
+    if motivos75:print("Motivos de recuperação:",motivos75,flush=True)
     return px
+
+def corte75(t,agora=None):
+    from zoneinfo import ZoneInfo
+    us=bolsa(t)=="US"
+    zona=ZoneInfo("America/New_York" if us else "Europe/Paris")
+    local=(agora or dt.datetime.now(dt.timezone.utc)).astimezone(zona)
+    dia=local.date()-dt.timedelta(days=int(local.time()<(dt.time(16,30) if us else dt.time(18))))
+    while dia.weekday()>=5:dia-=dt.timedelta(days=1)
+    return pd.Timestamp(dia)
+
+def referencias75(px,ticks,series):
+    refs={}
+    for t in dict.fromkeys([*ticks,"SPY",*ETF.values()]):
+        if t not in px or px[t].empty or t in CACHE:continue
+        b=bolsa(t)
+        refs[b]=max(refs.get(b,pd.Timestamp.min),px[t].index[-1])
+    # Usar a sessão do índice de ações, sem depender da recolha do ETF.
+    if series and len(series)>1 and series[1] is not None and len(series[1]):
+        dia=pd.Timestamp(series[1].index[-1]).normalize()
+        if dia<=corte75("SPY"):refs["US"]=max(dia,refs.get("US",pd.Timestamp.min))
+    if not DEMO:
+        # Um lote desatualizado não deve excluir um fecho posterior já guardado.
+        for t in CACHE:
+            if t in px and not t.endswith("=X") and px[t].index[-1]==corte75(t):
+                refs[bolsa(t)]=px[t].index[-1]
+    return refs
+
+def cobertura75(validas,total,spy):
+    if DEMO:return
+    if not total or validas<.85*total or spy is None:
+        raise SystemExit(f"Publicação cancelada · {validas}/{total} sinais válidos · SPY "
+                         f"{'disponível' if spy is not None else 'indisponível'}. "
+                         "Mínimo de 85% e SPY válido. Mantém-se a publicação anterior.")
 
 def validar_sessao(t,d,refs):
     if d is None or d.empty:return "Sem cotação válida"
-    if t in CACHE:return "Cache local · atualização indisponível"
+    if t in CACHE:
+        ref=refs.get(bolsa(t))
+        if ref is None or d.index[-1]!=ref or d.index[-1]>corte75(t):
+            return "Cache · fecho sem confirmação ou anterior à sessão de referência"
     if len(d)<MIN_SESSOES:return f"Histórico curto ({len(d)}/{MIN_SESSOES})"
     if d.index[-1]<refs.get(bolsa(t),d.index[-1]):return "Cotação desatualizada face à bolsa"
     if not DEMO and (dt.datetime.now(dt.timezone.utc).date()-d.index[-1].date()).days>4:
@@ -571,7 +617,7 @@ def topo69(d,t):
     if DEMO:
         c=serie15(d,t)
         return [float(c.max())*1.01,str(c.idxmax().date())]
-    if t in CACHE and not caminho15(t).with_suffix(".max20").exists():return None
+    if t in CACHE and not caminho15(t).with_suffix(".max20").exists():return PICOS69.get(t)
     return PICOS69.get(t) or (pico69(d) if t in PRIORIDADE else None)
 
 def cotacoes(ticks):
@@ -601,7 +647,7 @@ def cotacoes(ticks):
                 return
         try:
             dados = yf.download(lote, period="3mo" if curto else "max", auto_adjust=True, group_by="ticker",
-                                threads=False, progress=False, timeout=15)
+                                threads=False, progress=False, timeout=30)
         except Exception as exc:
             print(f"Erro na recolha de {len(lote)} símbolo(s): {exc}", flush=True)
             return
@@ -627,6 +673,11 @@ def cotacoes(ticks):
                     ATUALIZACAO15.add(t)
                 completo69=fechar(df.copy(),t)
                 if completo69 is None or completo69.empty:continue
+                # Um histórico mais antigo não deve substituir o máximo nem a sessão guardados.
+                registo=antigos69.get(t)
+                if isinstance(registo,list) and len(registo)==3 and str(completo69.index[-1].date())<str(registo[2]) and caminho15(t).exists():
+                    out[t]=completo69 if t in PRIORIDADE else completo69.loc[inicio69:]
+                    continue
                 pico=pico69(completo69)
                 if curto:
                     anterior69=antigos69[t]
@@ -1792,9 +1843,9 @@ function fmtYtd(x,unidade='%'){
  if(!Number.isFinite(x))return '—';
  return `<b class="${x<0?'n':x>0?'p':''}">${x>0?'+':''}${x.toFixed(2).replace('.',',')}${unidade}</b>`
 }
-$('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO · Cotações e sinais fictícios. Estatísticas históricas reais da versão 13.</b> ':'')+`S&amp;P 500 (SPY) YTD · ${fmtYtd(D.sp)}. <small>Alvos 1M/3M/6M · v74</small> · Regras automáticas; não é aconselhamento financeiro.`;
+$('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO · Cotações e sinais fictícios. Estatísticas históricas reais da versão 13.</b> ':'')+`S&amp;P 500 (SPY) YTD · ${fmtYtd(D.sp)}. <small>Alvos 1M/3M/6M · v75</small> · Regras automáticas; não é aconselhamento financeiro.`;
 const estado=$('estado');
-estado.innerHTML='<b>'+D.analisadas+' de '+D.total+' ações analisadas</b> · Atualizado em '+e(D.gerado);
+estado.innerHTML='<b>'+D.analisadas+' de '+D.total+' ações analisadas</b> · Gerado em '+e(D.gerado)+(D.ncache75?' · <b>'+D.ncache75+' sinais com fecho em cache</b>':'');
 for(const s of D.setores){const d=document.createElement('div');d.className='c';d.innerHTML=`<b>${e(s.nome)}</b><br>Setor (${e(s.etf)}) YTD · ${fmtYtd(s.ytd)}<br>S&amp;P 500 (SPY) YTD · ${fmtYtd(s.referencia)}<br>Diferença · ${fmtYtd(s.rel,' p.p.')}<br><span class="batem">${s.batem==null?'Comparação indisponível':s.batem+' ações superam o setor'}</span><br><span class="sinais"><b>Compra forte · ${s.fortes}</b><br>Compra · ${s.compras}</span>`;d.onclick=()=>mostrar(s.nome);$('sec').appendChild(d)}
 const setoresPT={'Information Technology':'Tecnologia','Energy':'Energia','Materials':'Materiais','Industrials':'Indústria','Consumer Discretionary':'Consumo discricionário','Consumer Staples':'Consumo básico','Health Care':'Saúde','Financials':'Finanças','Communication Services':'Comunicações','Utilities':'Serviços públicos','Real Estate':'Imobiliário'};
 setoresPT.Outro='Sem setor identificado';
@@ -1873,12 +1924,12 @@ function qualidade14(){
  const cont=f=>linhas.filter(f).length;
  const pend=linhas.filter(a=>a.problema||a.alertaFX);
  const reg=linhas.filter(a=>a.serie);
- const metricas=[['Sinais válidos',reg.length],['Sem decisão',total-reg.length],['Cache de ações',cont(a=>a.problema?.startsWith('Cache'))],['Capitalização USD',cont(a=>a.capUSD>0)],['Consenso',cont(a=>a.media>0&&a.n>0)],['FR 3M',cont(a=>Number.isFinite(a.fr3))]];
+ const metricas=[['Sinais válidos',reg.length],['Sem decisão',total-reg.length],['Cache de ações',cont(a=>a.cache75)],['Capitalização USD',cont(a=>a.capUSD>0)],['Consenso',cont(a=>a.media>0&&a.n>0)],['FR 3M',cont(a=>Number.isFinite(a.fr3))]];
  $('qTitulo').textContent='Qualidade dos dados · '+reg.length+' de '+total+' ações com sinal válido · '+(pend.length||D.avisos?.length?'Ver avisos':'Ver cobertura');
- $('qConteudo').innerHTML='<div class="grid14">'+metricas.map(([k,n])=>'<div><small>'+k+'</small><strong>'+n.toLocaleString('pt-PT')+'</strong></div>').join('')+'</div><p>Os sinais exigem pelo menos 210 sessões e indicadores válidos. As cotações em cache ou anteriores à referência da mesma bolsa ficam fora dos sinais e alertas. Um feriado local pode afetar a comparação. As contagens excluem pesquisas externas.</p>'+
+ $('qConteudo').innerHTML='<div class="grid14">'+metricas.map(([k,n])=>'<div><small>'+k+'</small><strong>'+n.toLocaleString('pt-PT')+'</strong></div>').join('')+'</div><p>Os sinais exigem pelo menos 210 sessões e indicadores válidos. Um fecho recuperado da cache só é aceite para a sessão de referência da bolsa. A data é indicada na tabela. Estes fechos não geram novos alertas. Fechos anteriores ficam excluídos. Um feriado local pode afetar a comparação. As contagens excluem pesquisas externas.</p>'+
  pend.map(a=>'<div><b>'+e(a.t)+'</b> · '+e(a.data)+' · '+e(a.problema||a.alertaFX)+'</div>').join('')+
  (D.avisos||[]).map(s=>'<p>'+e(s)+'</p>').join('')+
- '<small>Versão 26.10 · As estatísticas históricas são fixas. O arquivo local regista cada execução bem-sucedida.</small>';
+ '<small>Versão 75 · As estatísticas históricas são fixas. O arquivo local regista cada execução bem-sucedida.</small>';
 }
 qualidade14();
 
@@ -2529,7 +2580,7 @@ function render(pagina=0){
  $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',lista:'★ Lista fixa',sel:'Compra forte, compra e lista fixa',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length+(emWatch?' de '+D.acoes.filter(a=>watch.has(a.t)).length:'')+(minimoGR?' · G/R '+(minimoGR===1?'> 1':minimoGR===2?'≥ 2':'≥ 1,5'):'');
  if($('det').dataset)$('det').dataset.ativo='';
  $('det').innerHTML='';
- $('tab').innerHTML=l.length?'<table><colgroup><col style="width:2%"><col style="width:3%"><col style="width:7%"><col style="width:5.8%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:10%"><col style="width:3%"><col style="width:4%"><col style="width:4.2%"><col style="width:5%"><col style="width:6%"><col style="width:8%"><col style="width:6%"><col style="width:5%"><col style="width:5%"><col style="width:3%"><col style="width:4%"><col style="width:4%"><col style="width:3%"><col style="width:4%"></colgroup><thead><tr><th title="Marca ou desmarca a caixa para adicionar ou retirar a ação da Watch List.">☑</th>'+cabecalhos()+'</tr></thead><tbody>'+visiveis26.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):a.externa?' · Yahoo Finance':a.adicional?' · Análise adicional':' · Lista fixa'}</small>${a.externa?'<small>Externa · '+e(a.data)+'</small>':''}<td><b class="sinal26 d${ordem.indexOf(a.decisao)}">${a.decisao}</b>${a.problema?'<small class=n>'+e(a.problema)+' · '+e(a.data)+'</small>':''}${prazo(a)}<td>${a.serie?'<button class="p14" title="Análise técnica · Ver pontos obtidos e em falta">'+estadoAcao(a)+'</button>':'—'}<td>${botao18(a)}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${barras(a)}<td>${num(a.rr)}<td class="campoCap">${capital(a)}<td title="${a.max52==null?'Sem 252 sessões disponíveis':e(a.moeda)+(a.dist52==null?'':' · Distância ao máximo '+num(a.dist52)+'%')}"><b class="max67">${num(a.max52)}</b>${a.max52!=null?' <span class="iso67">'+e(a.moeda)+'</span>':''}<td>${num(a.preco)} ${a.moeda}<td>${cel15(a)}<td>${parAlvos(a,false)}<td>${parAlvos(a,true)}<td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${a.avaliacao==='Subvalorizada'?'Subvaloriz.':e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${volumeDiario(a)}<td>${pp14(a.fr3)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?(watch.size?'Nenhuma ação marcada corresponde aos filtros. Usa «Limpar filtros» para ver a lista completa.':'Marca uma ação em Todas as ações para a veres aqui.'):'Sem resultados.';
+ $('tab').innerHTML=l.length?'<table><colgroup><col style="width:2%"><col style="width:3%"><col style="width:7%"><col style="width:5.8%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:10%"><col style="width:3%"><col style="width:4%"><col style="width:4.2%"><col style="width:5%"><col style="width:6%"><col style="width:8%"><col style="width:6%"><col style="width:5%"><col style="width:5%"><col style="width:3%"><col style="width:4%"><col style="width:4%"><col style="width:3%"><col style="width:4%"></colgroup><thead><tr><th title="Marca ou desmarca a caixa para adicionar ou retirar a ação da Watch List.">☑</th>'+cabecalhos()+'</tr></thead><tbody>'+visiveis26.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):a.externa?' · Yahoo Finance':a.adicional?' · Análise adicional':' · Lista fixa'}</small>${a.externa?'<small>Externa · '+e(a.data)+'</small>':''}<td><b class="sinal26 d${ordem.indexOf(a.decisao)}">${a.decisao}</b>${a.problema?'<small class=n>'+e(a.problema)+' · '+e(a.data)+'</small>':''}${prazo(a)}${a.cache75&&a.serie?'<small title="Fecho recuperado da cache">Cache · '+e(a.data)+'</small>':''}<td>${a.serie?'<button class="p14" title="Análise técnica · Ver pontos obtidos e em falta">'+estadoAcao(a)+'</button>':'—'}<td>${botao18(a)}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${barras(a)}<td>${num(a.rr)}<td class="campoCap">${capital(a)}<td title="${a.max52==null?'Sem 252 sessões disponíveis':e(a.moeda)+(a.dist52==null?'':' · Distância ao máximo '+num(a.dist52)+'%')}"><b class="max67">${num(a.max52)}</b>${a.max52!=null?' <span class="iso67">'+e(a.moeda)+'</span>':''}<td>${num(a.preco)} ${a.moeda}<td>${cel15(a)}<td>${parAlvos(a,false)}<td>${parAlvos(a,true)}<td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${a.avaliacao==='Subvalorizada'?'Subvaloriz.':e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${volumeDiario(a)}<td>${pp14(a.fr3)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':modo==='watch'&&!q?(watch.size?'Nenhuma ação marcada corresponde aos filtros. Usa «Limpar filtros» para ver a lista completa.':'Marca uma ação em Todas as ações para a veres aqui.'):'Sem resultados.';
  if(modo==='watch'&&!q){
   for(const t of watch)if(!D.acoes.some(a=>a.t===t)){
    const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>marcar(t,false);$('tab').appendChild(b)
@@ -3070,7 +3121,7 @@ function atualizarAvisos(ticker=null){
  for(const t of Object.keys(caixa.base))if(!watch.has(t))delete caixa.base[t];
  caixa.pendentes=caixa.pendentes.filter(n=>n.mercado||watch.has(n.t));
  for(const a of D.acoes){
-  if(a.problema||(a.externa&&D.sessao&&a.data<D.sessao)||!watch.has(a.t)||(ticker&&ticker!==a.t)||!a.serie||!a.data||!ordem.slice(0,4).includes(a.decisao))continue;
+  if(a.cache75||a.problema||(a.externa&&D.sessao&&a.data<D.sessao)||!watch.has(a.t)||(ticker&&ticker!==a.t)||!a.serie||!a.data||!ordem.slice(0,4).includes(a.decisao))continue;
   const atual=resumoSinal(a);
   const previo=anteriores.get(a.t);
   const ant=caixa.base[a.t]||(!ticker&&previo?.data===D.dataAnterior&&a.data===D.sessao&&previo.data<a.data?previo:null);
@@ -3899,10 +3950,9 @@ def main():
     todos=ticks+list(ETF.values())+["SPY","EURUSD=X","GBPUSD=X","CHFUSD=X","DKKUSD=X"]
     px=recuperar_precos(px,todos)
     passo25=etapa25("Listas e cotações",passo25)
-    refs={}
-    for t in ticks+["SPY"]:
-        if t in px and t not in CACHE:
-            refs[bolsa(t)]=max(refs.get(bolsa(t),pd.Timestamp.min),px[t].index[-1])
+    refs=referencias75(px,ticks,series25)
+    print("Referências por bolsa:",{k:str(d.date()) for k,d in refs.items()},flush=True)
+    print("Históricos recuperados da cache:",len(CACHE),flush=True)
     spy=px.get("SPY")
     if validar_sessao("SPY",spy,refs):spy=None
     if spy is None:INCIDENTES.append("SPY indisponível ou desatualizado · comparação suspensa")
@@ -3950,6 +4000,7 @@ def main():
         longo=d; d=tecnico15(d)
         a.update(indices=sorted(pertenças.get(x.Symbol,())),origemIndice=origens.get(x.Symbol),**medidas(d),**volume_sessao(d,t_sym))
         a.update(adicionais14(d,spy))
+        a["cache75"]=t_sym in CACHE
         motivo=validar_sessao(t_sym,d,refs)
         sinal=None
         if not motivo:
@@ -3970,6 +4021,14 @@ def main():
         a["potencial"] = round(100*(a["alvo"]/a["preco"]-1),2) if a["alvo"] and a["preco"]>0 else None
         acoes.append(a)
     if not any(a["indice"] for a in acoes): sys.exit("Sem sinais válidos. Painel anterior preservado. Verifique a ligação e a data da última atualização.")
+    from collections import Counter
+    motivos=Counter(a["problema"] for a in pendentes)
+    print("Sinais válidos:",len(acoes),"/",len(ticks),"· Exclusões:",dict(motivos),flush=True)
+    ncache=sum(a["cache75"] for a in acoes)
+    if ncache:avisos.append(f"{ncache} ações com fecho recuperado da cache e validado para a sessão da bolsa. Consulta a data em cada linha.")
+    etfs_cache=[t for t in ["SPY",*ETF.values()] if t in CACHE and not validar_sessao(t,px.get(t),refs)]
+    if etfs_cache:avisos.append("Referências em cache · "+", ".join(f"{t} ({px[t].index[-1].date()})" for t in etfs_cache))
+    cobertura75(len(acoes),len(ticks),spy)
     ultima = max(a["data"] for a in acoes)
     avisar("Sessão anterior à mais recente", [f"{a['t']} ({a['data']})" for a in acoes if a["data"] < ultima])
     passo25=etapa25("Cálculo técnico",passo25)
@@ -4030,7 +4089,7 @@ def main():
     out = RAIZ/("dashboard_demo.html" if DEMO else "dashboard.html")
     sessao,dataAnterior,rankingAnterior=comparar_sessoes(out,px,acoes)
     if spy is None:sessao,dataAnterior,rankingAnterior=None,None,[]
-    dados.update(versao=26,spyPico69=topo69(spy,"SPY"),mercado=estado25(sessao,series25),servico25=os.getenv("HISTORICO_URL","").rstrip("/"),avisos=avisos,cache=sorted(CACHE))
+    dados.update(versao=26,ncache75=ncache,spyPico69=topo69(spy,"SPY"),mercado=estado25(sessao,series25),servico25=os.getenv("HISTORICO_URL","").rstrip("/"),avisos=avisos,cache=sorted(CACHE))
     def serializar(obj):
         return json.dumps(obj, default=float, separators=(",",":"),allow_nan=False).replace("<","\\u003c")
     calendarios, blocos = {}, []
