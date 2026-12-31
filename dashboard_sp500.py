@@ -520,6 +520,8 @@ def adicionais14(d,spy):
     ret={}
     if len(c)>=252:
         topo=float(h.tail(252).max())
+        fundo=float(l.tail(252).min())
+        if np.isfinite(fundo) and fundo>0:ret["min52"]=fundo
         ret.update(max52=topo,dist52=round(100*(1-float(c.iloc[-1])/topo),4))
     def wilder(a):
         a=np.array(a,float)
@@ -1774,6 +1776,10 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <style>
 #painel26{justify-content:flex-end}
 #tab .sinal26{overflow-wrap:normal;word-break:normal;hyphens:none;white-space:normal;padding-inline:5px}
+#tab .faixa85{display:inline-grid;max-width:100%;text-align:center;line-height:1.22}
+#tab .nivel85{display:block;padding:3px 0}
+#tab .nivel85 small{display:block;font-size:10px;color:#455d6c}
+#tab .nivel85+.nivel85{border-top:1px solid #cbd9de}
 #tab .max67,#tab .iso67{white-space:nowrap;font-size:clamp(10px,.82vw,13px)}
 #tab .iso67{font-size:10px;font-weight:500}
 #linhas66{overflow:auto}
@@ -1981,7 +1987,7 @@ const ensaio14=[[5, "≤ −3", 639182, 0.001569536668417305, 0.0012233239653214
 const pp14=v=>Number.isFinite(v)?'<b class="'+(v<0?'n':'p')+'">'+(v>0?'+':'')+num(v)+'</b>':'—';
 function painel14(a){
  const ficha=(rotulo,valor)=>'<div><small>'+rotulo+'</small><strong>'+valor+'</strong></div>';
- return `<section class="aux14"><div class="grid14">${[1,3,6].map(m=>ficha('FR '+m+'M · p.p.',pp14(a['fr'+m]))).join('')}${ficha('ADX · 14 sessões',num(a.adx))}${ficha('Máximo · 52 semanas',num(a.max52))}${ficha('Abaixo do máximo',a.dist52==null?'—':num(a.dist52)+'%')}</div>
+ return `<section class="aux14"><div class="grid14">${[1,3,6].map(m=>ficha('FR '+m+'M · p.p.',pp14(a['fr'+m]))).join('')}${ficha('ADX · 14 sessões',num(a.adx))}${ficha('Máximo · 52 semanas',num(a.max52))}${ficha('Mínimo · 52 semanas',num(a.min52))}${ficha('Abaixo do máximo',a.dist52==null?'—':num(a.dist52)+'%')}</div>
  <small>FR compara o retorno ajustado da ação com o SPY em datas comuns, em moedas locais, sem conversão cambial. Referência · ${e(a.refFR)}. O ADX mede a intensidade da tendência, sem indicar a direção. O máximo usa 252 sessões. Estes indicadores não alteram os pontos.</small>
  ${a.alertaFX?'<p>'+e(a.alertaFX)+'</p>':''}${a.serie?'<button id="verHist14">Histórico desta pontuação</button>':''}</section>`
 }
@@ -2326,7 +2332,7 @@ const colunas=[
  // Sinal & Horizonte
  ['decisao','Decisão','cat'],['prazo','Prazo','cat'],['pontos','Análise técnica (0–9)','num'],['fscore','Solidez financeira (0–9)','num'],['tendencia','Tendência','cat'],['formacao','Formação','cat'],
  // Preço, Alvo & Avaliação
- ['max52','Máx. 52 semanas','num'],['preco','Preço','num'],['alvo','Preço alvo','num'],['potencial','Potencial de lucro (%)','num'],['avaliacao','Avaliação','cat'],['rr','G/R','num'],
+ ['max52','Máx. / Mín. 52 sem.','num'],['preco','Preço','num'],['alvo','Preço alvo','num'],['potencial','Potencial de lucro (%)','num'],['avaliacao','Avaliação','cat'],['rr','G/R','num'],
  // Risco & Liquidez
  ['atrPct','ATR 14 (%)','num'],['ajustado','Potencial em ATR','num'],['vol20','Volume médio (20 sessões)','num'],['volume','Volume diário','num'],['varVol','Δ vol. (%)','num'],
  // Fundamentos & Consenso
@@ -2397,7 +2403,7 @@ const dicasColuna={
  rr:'Ganho até ao alvo dividido pela perda até ao stop técnico. Se for 2, o ganho potencial é o dobro da perda estimada.',
  potencial:'Retorno para cada alvo = (alvo ÷ preço atual − 1) × 100. A ordenação e o filtro usam o potencial técnico.',
  capGrupo:'Valor de mercado da empresa em dólares e categoria de dimensão.',
- max52:'Máximo intradiário mais alto, ajustado, das últimas 252 sessões, na moeda da ação. — indica histórico insuficiente ou indisponível.',
+ max52:'Máximo em cima e mínimo em baixo. Preços intradiários ajustados das últimas 252 sessões. Ordenação e filtro pelo máximo. — indica dados insuficientes.',
  preco:'Último preço de fecho disponível na moeda de cotação.',
  alvo:'Maior alvo técnico ativo de 1M, 3M ou 6M e, abaixo, alvo médio dos analistas, na moeda da ação. Sem alvo, mostra a direção da formação. Sem formação, mostra a tendência de Alta ou Baixa, ou --. A ordenação e o filtro usam apenas o alvo técnico numérico.',
  fin:'Resumo dos indicadores financeiros da empresa e dos alertas identificados.',
@@ -2658,7 +2664,7 @@ function csvTabela(linhas){
  const sim=x=>x?'Sim':'Não';
  const cab=['Watch List','Posição no setor','Variação diária da posição','Símbolo','Empresa','Lista fixa','Índice','Decisão','Prazo','Compra + Compra forte (%)','Opinião mais votada',
  ...D.meses.flatMap(m=>nomesVotos.map(n=>m+' · '+n)),
- 'Potencial técnico (%)','Avaliação','Potencial dos analistas (%)','Alvo médio dos analistas','Capitalização','Ganho/risco','ATR 14 (%)','Potencial em ATR','Data do volume','Volume diário','Média das 10 sessões anteriores','Variação do volume (%)','Volume diário médio (20 sessões)','Montante médio diário (20 sessões)','Setor','Situação financeira','Receitas · variação homóloga (%)','Alertas financeiros','Análise técnica (0–9)','Solidez financeira (0–9)','Piotroski obtidos','Avaliados','Fim do exercício','Pontos técnicos originais','Preço','Moeda','Alvo','Origem do alvo','Formação','Janela','Formações e alvos','Formação da pontuação (120 sessões)','Tendência','YTD (%)','Supera setor','Capitalização (USD)','Fonte da capitalização','FR 1M (p.p.)','FR 3M (p.p.)','FR 6M (p.p.)','Data FR','ADX 14','Máximo 52 semanas','Distância ao máximo (%)','Sessão','Qualidade','Aviso cambial',...chaves15.filter(k=>k!=='ytd').map(k=>'Rentabilidade '+prazos15[k]+' (%)'),...['a1','a3','a5','a10'].map(k=>'CAGR '+prazos15[k]+' (%)')];
+ 'Potencial técnico (%)','Avaliação','Potencial dos analistas (%)','Alvo médio dos analistas','Capitalização','Ganho/risco','ATR 14 (%)','Potencial em ATR','Data do volume','Volume diário','Média das 10 sessões anteriores','Variação do volume (%)','Volume diário médio (20 sessões)','Montante médio diário (20 sessões)','Setor','Situação financeira','Receitas · variação homóloga (%)','Alertas financeiros','Análise técnica (0–9)','Solidez financeira (0–9)','Piotroski obtidos','Avaliados','Fim do exercício','Pontos técnicos originais','Preço','Moeda','Alvo','Origem do alvo','Formação','Janela','Formações e alvos','Formação da pontuação (120 sessões)','Tendência','YTD (%)','Supera setor','Capitalização (USD)','Fonte da capitalização','FR 1M (p.p.)','FR 3M (p.p.)','FR 6M (p.p.)','Data FR','ADX 14','Máximo 52 semanas','Mínimo 52 semanas','Distância ao máximo (%)','Sessão','Qualidade','Aviso cambial',...chaves15.filter(k=>k!=='ytd').map(k=>'Rentabilidade '+prazos15[k]+' (%)'),...['a1','a3','a5','a10'].map(k=>'CAGR '+prazos15[k]+' (%)')];
  function celula(x){
   if(x==null)return '';
   if(typeof x==='number')return Number.isFinite(x)?String(x).replace('.',','):'';
@@ -2674,7 +2680,7 @@ function csvTabela(linhas){
   const lider=a.votos?nomesVotos.filter((n,i)=>a.votos[i]===Math.max(...a.votos)).join(' / '):'';
   return linha([sim(watch.has(a.t)),a.pos,dif,a.t,a.nome,sim(a.lista),a.origemIndice?(typeof a.origemIndice==='number'?'S&P '+a.origemIndice:a.origemIndice==='nasdaq100'?'Nasdaq-100':a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':String(a.origemIndice)):'',a.parcial76?'Análise parcial':a.decisao,a.prazo,percentual(a.apoio),lider,
     ...(a.anterior||Array(5).fill(null)),...(a.votos||Array(5).fill(null)),
-    a.potencial,a.avaliacao,a.upsideAnalistas,a.alvoA??null,a.capGrupo,a.rr,a.atrPct,a.ajustado,a.dataVol,a.volume,a.baseVol,a.varVol,a.vol20,a.valor20,setoresPT[a.setor],a.fin.estado,percentual(a.fin.vendas),a.fin.riscos.length,estadoAcao(a),a.fscore??null,a.piotro?.total??null,a.piotro?.n??null,a.piotro?.data??null,a.pontos,a.preco,a.moeda,a.alvo,a.origem,nome27(a),padrao27(a)?.linhas.length?padrao27(a).m+'M':'',(a.janelas27||[]).map(x=>x.m+'M '+x.nome+' '+num(x.alvo)).join(' | '),a.formacao,a.tendencia,a.ytd,a.supera==null?null:sim(a.supera),a.capUSD,a.fonteCap,a.fr1,a.fr3,a.fr6,a.refFR,a.adx,a.max52,a.dist52,a.data,a.problema||"OK",a.alertaFX,...chaves15.filter(k=>k!=='ytd').map(k=>valor15(a,k)),...['a1','a3','a5','a10'].map(k=>a.ret15?.[k]?.[3])])
+    a.potencial,a.avaliacao,a.upsideAnalistas,a.alvoA??null,a.capGrupo,a.rr,a.atrPct,a.ajustado,a.dataVol,a.volume,a.baseVol,a.varVol,a.vol20,a.valor20,setoresPT[a.setor],a.fin.estado,percentual(a.fin.vendas),a.fin.riscos.length,estadoAcao(a),a.fscore??null,a.piotro?.total??null,a.piotro?.n??null,a.piotro?.data??null,a.pontos,a.preco,a.moeda,a.alvo,a.origem,nome27(a),padrao27(a)?.linhas.length?padrao27(a).m+'M':'',(a.janelas27||[]).map(x=>x.m+'M '+x.nome+' '+num(x.alvo)).join(' | '),a.formacao,a.tendencia,a.ytd,a.supera==null?null:sim(a.supera),a.capUSD,a.fonteCap,a.fr1,a.fr3,a.fr6,a.refFR,a.adx,a.max52,a.min52,a.dist52,a.data,a.problema||"OK",a.alertaFX,...chaves15.filter(k=>k!=='ytd').map(k=>valor15(a,k)),...['a1','a3','a5','a10'].map(k=>a.ret15?.[k]?.[3])])
  });
  return String.fromCharCode(65279)+[linha(cab),...linhasTexto].join(String.fromCharCode(13,10))
 }
@@ -2765,7 +2771,7 @@ function render(pagina=0){
  $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',minhas79:'Minhas ações',lista:'★ Lista fixa',sel:'Compra forte, compra e lista fixa',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length+(emLista79?' de '+D.acoes.filter(a=>pessoal79.has(a.t)).length:'')+(minimoGR?' · G/R '+(minimoGR===1?'> 1':minimoGR===2?'≥ 2':'≥ 1,5'):'');
  if($('det').dataset)$('det').dataset.ativo='';
  $('det').innerHTML='';
- $('tab').innerHTML=l.length?'<table><colgroup><col style="width:2%"><col style="width:3%"><col style="width:7%"><col style="width:5.8%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:10%"><col style="width:3%"><col style="width:4%"><col style="width:4.2%"><col style="width:5%"><col style="width:6%"><col style="width:8%"><col style="width:6%"><col style="width:5%"><col style="width:5%"><col style="width:3%"><col style="width:4%"><col style="width:4%"><col style="width:3%"><col style="width:4%"></colgroup><thead><tr><th title="Marca ou desmarca a caixa para adicionar ou retirar a ação da Watch List.">☑</th>'+cabecalhos()+'</tr></thead><tbody>'+visiveis26.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='nasdaq100'?'Nasdaq-100':a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):a.externa?' · Yahoo Finance':a.adicional?' · Análise adicional':' · Lista fixa'}</small>${a.externa?'<small>Externa · '+e(a.data)+'</small>':''}<td><b class="sinal26 d${ordem.indexOf(a.decisao)}">${a.parcial76?'Análise parcial':a.decisao}</b>${a.problema?'<small class=n>'+e(a.problema)+' · '+e(a.data)+'</small>':''}${prazo(a)}${a.cache75&&a.serie?'<small title="Fecho recuperado da cache">Cache · '+e(a.data)+'</small>':''}<td>${a.serie?'<button class="p14" title="Análise técnica · Ver pontos obtidos e em falta">'+estadoAcao(a)+'</button>':'—'}<td>${botao18(a)}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${barras(a)}<td>${num(a.rr)}<td class="campoCap">${capital(a)}<td title="${a.max52==null?'Sem 252 sessões disponíveis':e(a.moeda)+(a.dist52==null?'':' · Distância ao máximo '+num(a.dist52)+'%')}"><b class="max67">${num(a.max52)}</b>${a.max52!=null?' <span class="iso67">'+e(a.moeda)+'</span>':''}<td>${num(a.preco)} ${a.moeda}<td>${cel15(a)}<td>${parAlvos(a,false)}<td>${parAlvos(a,true)}<td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${a.avaliacao==='Subvalorizada'?'Subvaloriz.':e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${volumeDiario(a)}<td>${pp14(a.fr3)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':emLista79?(pessoal79.size?'Nenhuma ação marcada corresponde aos filtros. Usa «Limpar filtros» para ver a lista completa.':modo==='minhas79'?'A tua lista ainda está vazia. Abre a Watch List ou pesquisa uma empresa e seleciona «+ Minhas ações» junto ao símbolo.':'Marca uma ação em Todas as ações para a veres aqui.'):'Sem resultados.';
+ $('tab').innerHTML=l.length?'<table><colgroup><col style="width:2%"><col style="width:3%"><col style="width:7%"><col style="width:5.8%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:10%"><col style="width:3%"><col style="width:4%"><col style="width:4.2%"><col style="width:5%"><col style="width:6%"><col style="width:8%"><col style="width:6%"><col style="width:5%"><col style="width:5%"><col style="width:3%"><col style="width:4%"><col style="width:4%"><col style="width:3%"><col style="width:4%"></colgroup><thead><tr><th title="Marca ou desmarca a caixa para adicionar ou retirar a ação da Watch List.">☑</th>'+cabecalhos()+'</tr></thead><tbody>'+visiveis26.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='nasdaq100'?'Nasdaq-100':a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):a.externa?' · Yahoo Finance':a.adicional?' · Análise adicional':' · Lista fixa'}</small>${a.externa?'<small>Externa · '+e(a.data)+'</small>':''}<td><b class="sinal26 d${ordem.indexOf(a.decisao)}">${a.parcial76?'Análise parcial':a.decisao}</b>${a.problema?'<small class=n>'+e(a.problema)+' · '+e(a.data)+'</small>':''}${prazo(a)}${a.cache75&&a.serie?'<small title="Fecho recuperado da cache">Cache · '+e(a.data)+'</small>':''}<td>${a.serie?'<button class="p14" title="Análise técnica · Ver pontos obtidos e em falta">'+estadoAcao(a)+'</button>':'—'}<td>${botao18(a)}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${barras(a)}<td>${num(a.rr)}<td class="campoCap">${capital(a)}<td>${extremos85(a)}<td>${num(a.preco)} ${a.moeda}<td>${cel15(a)}<td>${parAlvos(a,false)}<td>${parAlvos(a,true)}<td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${a.avaliacao==='Subvalorizada'?'Subvaloriz.':e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${volumeDiario(a)}<td>${pp14(a.fr3)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':emLista79?(pessoal79.size?'Nenhuma ação marcada corresponde aos filtros. Usa «Limpar filtros» para ver a lista completa.':modo==='minhas79'?'A tua lista ainda está vazia. Abre a Watch List ou pesquisa uma empresa e seleciona «+ Minhas ações» junto ao símbolo.':'Marca uma ação em Todas as ações para a veres aqui.'):'Sem resultados.';
  if(emLista79){
   for(const t of pessoal79)if(!D.acoes.some(a=>a.t===t)){
    const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>modo==='minhas79'?marcarMinha79(t,false):marcar(t,false);$('tab').appendChild(b)
@@ -2783,7 +2789,7 @@ function render(pagina=0){
   $('tab').querySelectorAll('col').forEach((col,i)=>{col.style.width=larguras[i]+'%';col.hidden=!larguras[i]})
  }
  for(const r of $('tab').querySelectorAll('tbody tr')){
-  if(simples26)for(const [i,nome] of [[4,'Análise técnica /9'],[5,'Solidez financeira /9'],[7,'Analistas · Compra forte + Compra'],[8,'Ganho/risco'],[9,'Dimensão'],[10,'Máx. 52 semanas'],[11,'Preço'],[12,'Rentabilidade · '+prazos15[periodo15]],[13,'Preço alvo'],[14,'Potencial de lucro']])r.cells[i].dataset.label=nome;
+  if(simples26)for(const [i,nome] of [[4,'Análise técnica /9'],[5,'Solidez financeira /9'],[7,'Analistas · Compra forte + Compra'],[8,'Ganho/risco'],[9,'Dimensão'],[10,'Máx. / Mín. 52 sem.'],[11,'Preço'],[12,'Rentabilidade · '+prazos15[periodo15]],[13,'Preço alvo'],[14,'Potencial de lucro']])r.cells[i].dataset.label=nome;
   const t=r.dataset.t, check=r.querySelector('input');
   botaoMinha79(r,t);marcar66(r,t);
   check.onchange=()=>marcar(t,check.checked);
@@ -2820,6 +2826,11 @@ function temas2027Bloco(a){
  const cls=papel==='Única'?'papel-unica':papel==='Crítica'?'papel-critica':papel==='Relevante'?'papel-relevante':'papel-participante';
  const abrangencia=tm.areas.length>1?'Múltiplas áreas ('+tm.areas.length+')':'1 área';
  return `<div class="temas2027"><b>Áreas de desenvolvimento 2027</b> · ${e(abrangencia)} · <span class="papel2027 ${cls}">${e(papel)}</span><div class="chips2027">${tm.areas.map(x=>'<span class="chip2027">'+e(x)+'</span>').join('')}</div><small>${e(tm.nota||'')}</small></div>`;
+}
+function extremos85(a){
+ const valor=(rotulo,v)=>'<span class="nivel85" title="'+rotulo+' · 52 semanas"><small>'+rotulo+'</small> '+(Number.isFinite(v)?'<b class="max67">'+num(v)+'</b> <span class="iso67">'+e(a.moeda||'')+'</span>':'—')+'</span>';
+ const nota=a.max52==null?'Sem 252 sessões disponíveis':a.dist52==null?'':'Distância ao máximo '+num(a.dist52)+'%';
+ return '<span class="faixa85" title="'+nota+'">'+valor('Máx.',a.max52)+valor('Mín.',a.min52)+'</span>'
 }
 function leituraTecnica(a){
  if(!a.serie)return '<div class="motivo">'+e(a.problema||a.formacao)+'</div>';
