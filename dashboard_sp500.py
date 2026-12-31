@@ -1732,8 +1732,8 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 #tab .analiseVotos.mensal,.analiseVotos.mensal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;max-width:180px;margin:auto;text-align:center;color:#14394a;font-size:12px;line-height:1.3}
 .mensal .mesA{background:#eef3f7;border-radius:5px;padding:3px 0}
 .mensal .mesA+.mesA{background:#ddf4ef;color:#07594e}
-.mensal .precoA,.mensal .votosA{display:block;font-variant-numeric:tabular-nums}
-.mensal .precoA{font-size:clamp(10px,.82vw,13px)}
+.mensal .votosA{display:block;font-variant-numeric:tabular-nums}
+
 .mensal .votosA{font-weight:750}
 .mensal .grafA{display:flex;align-items:end;justify-content:center;height:32px;margin:3px auto}
 .mensal .barraA{display:flex;flex-direction:column-reverse;width:22px;border-radius:3px;overflow:hidden}
@@ -1756,7 +1756,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 
 <details><summary>Como interpretar a ordem e o potencial de lucro</summary>
 <p>A ordenação começa pela decisão (Compra forte, Compra, Manter e Venda), seguida pela qualidade ajustada ao risco: maior Ganho/Risco (G/R), maior Potencial em ATR, confluência de prazo (Ambos, Curto prazo e Médio prazo), apoio dos analistas (%) e, por fim, ordem alfabética do símbolo. Os valores indisponíveis ficam no fim do grupo em que o critério é aplicado. A posição compara todas as ações analisadas no mesmo setor.</p>
-<p>A percentagem soma os votos de Compra e Compra forte e divide pelo total das cinco categorias. A ordenação usa a fração antes do arredondamento. Cada coluna mostra o último preço-alvo médio disponível no mês e a soma das recomendações de Compra forte e Compra sobre o total. As barras mostram os cinco tipos de recomendação. O preço anterior depende do histórico guardado. Um traço indica dados indisponíveis.</p>
+<p>A percentagem soma os votos de Compra e Compra forte e divide pelo total das cinco categorias. A ordenação usa a fração antes do arredondamento. Cada coluna mostra a soma das recomendações de Compra forte e Compra sobre o total. As barras mostram os cinco tipos de recomendação. Passa o cursor sobre cada barra para consultar o preço-alvo médio do mês, quando disponível. Um traço indica dados indisponíveis.</p>
 <p>Sete indicadores, tendência (±2) e formação gráfica (±2). Compra a partir de 3 pontos. Compra forte a partir de 7 com média dos analistas até 2 e pelo menos 10 opiniões. Manter entre −2 e 2. Venda abaixo de −2.</p>
 <p><b>Curto prazo (1 a 4 semanas)</b> exige pelo menos três sinais positivos entre EMA 20, PPO 10−30 (%), MACD e momento de 10 sessões, ou dois com OBV a subir. <b>Médio prazo (mais de 1 até 6 meses)</b> requer preço acima da SMA 50 e SMA 50 acima da SMA 200, ou uma formação de alta. <b>Ambos</b> significa que as duas regras se verificam. Estes horizontes são indicativos e não correspondem a prazos garantidos para atingir o alvo.</p>
 <p>Capitalização em USD, em milhares de milhões. Small Cap abaixo de 2, Mid Cap de 2 a menos de 10, Large Cap de 10 a menos de 200 e Mega Cap a partir de 200. Quando o perfil não inclui a capitalização, o painel pode usar o Nasdaq Stock Screener para títulos em USD, uma estimativa pela cotação e ações em circulação ou uma consulta rápida. Clica na categoria para consultar a fonte. As cotações em euros usam o câmbio EUR/USD disponível. A categoria é independente da pertença ao índice. A posição por dimensão compara empresas do mesmo setor e categoria. As setas continuam a medir o setor completo.</p>
@@ -1912,8 +1912,8 @@ function mostrarMercado(x){
 #tab .analiseVotos.mensal,.analiseVotos.mensal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;max-width:180px;margin:auto;text-align:center;color:#14394a;font-size:12px;line-height:1.3}
 .mensal .mesA{background:#eef3f7;border-radius:5px;padding:3px 0}
 .mensal .mesA+.mesA{background:#ddf4ef;color:#07594e}
-.mensal .precoA,.mensal .votosA{display:block;font-variant-numeric:tabular-nums}
-.mensal .precoA{font-size:clamp(10px,.82vw,13px)}
+.mensal .votosA{display:block;font-variant-numeric:tabular-nums}
+
 .mensal .votosA{font-weight:750}
 .mensal .grafA{display:flex;align-items:end;justify-content:center;height:32px;margin:3px auto}
 .mensal .barraA{display:flex;flex-direction:column-reverse;width:22px;border-radius:3px;overflow:hidden}
@@ -2271,7 +2271,7 @@ function barras(a){
   const rotulo=total?favor+'/'+total:'—';
   const detalhe=D.meses[j]+' · Alvo médio '+num(precos[j])+' '+(a.moeda||'')+(!j&&a.dataAnterior?' em '+a.dataAnterior:'')+' · '+(total?nomesVotos.map((nome,i)=>nome+' '+v[i]).join(', ')+' · '+rotulo+' ('+num(100*favor/total)+'%)':'Sem recomendações');
   const graf=total?v.map((n,i)=>'<i style="height:'+100*n/total+'%;background:'+coresVotos[i]+'"></i>').join(''):'';
-  return `<span class="mesA" title="${e(detalhe)}" aria-label="${e(detalhe)}">${e(D.meses[j])}<b class="precoA">${num(precos[j])}</b><span class="grafA"><span class="barraA" style="height:${total*100/max}%">${graf}</span></span><span class="votosA">${rotulo}</span></span>`
+  return `<span class="mesA" title="${e(detalhe)}" aria-label="${e(detalhe)}">${e(D.meses[j])}<span class="grafA"><span class="barraA" style="height:${total*100/max}%">${graf}</span></span><span class="votosA">${rotulo}</span></span>`
  }).join('');
  return `<div class="analiseVotos mensal" role="button" tabindex="0" aria-label="Recomendações e empresa ${e(a.t)}">${meses}<span class="rodapeA">${a.apoio==null?'Sem votos atuais':num(a.apoio*100)+'% · '+consenso(a)}</span></div>`
 }
@@ -2399,7 +2399,7 @@ const dicasColuna={
  fscore:'Solidez financeira pelo Piotroski F-Score de 0 a 9. O asterisco indica uma estimativa com dados parciais.',
  tendencia:'Direção do preço face às médias móveis de 50 e 200 sessões.',
  formacao:'Maior alvo ativo entre 1M, 3M e 6M. O botão + permite comparar outros alvos. A pontuação usa 120 sessões.',
- apoio:'Preço-alvo médio em cada mês e votos de Compra forte + Compra sobre o total (x/y). Ordenação pela percentagem atual. O preço anterior é o último registado nesse mês. — indica dados indisponíveis.',
+ apoio:'Votos de Compra forte + Compra sobre o total (x/y). Passa o cursor sobre as barras para ver os preços-alvo. Ordenação pela percentagem atual. O preço anterior é o último registado nesse mês. — indica dados indisponíveis.',
  rr:'Ganho até ao alvo dividido pela perda até ao stop técnico. Se for 2, o ganho potencial é o dobro da perda estimada.',
  potencial:'Retorno para cada alvo = (alvo ÷ preço atual − 1) × 100. A ordenação e o filtro usam o potencial técnico.',
  capGrupo:'Valor de mercado da empresa em dólares e categoria de dimensão.',
