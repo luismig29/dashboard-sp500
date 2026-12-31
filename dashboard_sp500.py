@@ -768,23 +768,17 @@ def analisar(df):
       ("Estocástico K / %D", f"{k:.0f} / {D.iloc[-1]:.0f}", 0 if k>80 else (1 if k>D.iloc[-1] else -1)),
       ("OBV (20 dias)", "a subir" if obv.iloc[-1]>obv.iloc[-21] else "a descer", 1 if obv.iloc[-1]>obv.iloc[-21] else -1)]
     tend = "Alta" if p>m50>m200 else "Baixa" if p<m50<m200 else "Lateral"
-    nome, s, alvo = formacao(c.values, h.values, l.values)
+    nome, s, _ = formacao(c.values, h.values, l.values)
     if len(df)>=MIN_SESSOES and (not np.isfinite([r,k,D.iloc[-1],osc,p,m50,m200]).all() or v.iloc[-1]<=0):
         return dict(serie=False,decisao="Sem dados",tecnica="Sem dados",pontos=None,formacao="Indicadores indefinidos ou sem volume",data=str(c.index[-1].date()),preco=float(p))
     pontos = sum(x[2] for x in ind) + {"Alta":2,"Lateral":0,"Baixa":-2}[tend] + 2*s
     dec = "Compra forte" if pontos>=7 else "Compra" if pontos>=3 else "Manter" if pontos>=-2 else "Venda"
-    if alvo is None:
-        alvo = h.iloc[-252:].max(); origem = "máximo de 52 semanas"
-        if alvo <= p*1.02: alvo, origem = None, "sem alvo (em máximos)"
-    else: origem = "altura da formação"
-    if alvo is not None and (alvo <= 0 or (s < 0 and alvo >= p) or (s > 0 and alvo <= p)):
-        alvo, origem = None, "projeção inválida ou já atingida"
     janelas=janelas27(c,h,l)
     principal=janelas[0]
     if principal["alvo"] is not None:
         alvo=principal["alvo"]
         origem=principal["nome"]+" · "+str(principal["m"])+"M"
-    elif origem!="máximo de 52 semanas":
+    else:
         alvo,origem=None,"Sem alvo ativo nas três janelas"
     stop = l.iloc[-20:].min()*.99
     rr = (alvo-p)/(p-stop) if alvo and alvo>p>stop else None
@@ -1469,7 +1463,7 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 <p>ATR 14 (%) mede a amplitude diária pelo método de Wilder, em percentagem do preço. O potencial em ATR divide o potencial percentual pelo ATR percentual e indica a distância ao alvo em unidades de volatilidade. Um valor alto pode significar um alvo mais distante. O ganho/risco compara a distância ao alvo com a distância ao stop. Cada limite (&gt; 1, ≥ 1,5 ou ≥ 2) exige um alvo acima do preço e um stop inferior. O volume diário corresponde à última sessão considerada fechada. A seta compara esse volume com a média das 10 sessões anteriores, excluindo o próprio dia. A cotação pode ser mais recente. O volume do dia entra a partir das 16h30 de Nova Iorque nos EUA e das 18h00 de Paris na Europa. Sem 10 sessões anteriores ou com média nula, a variação fica indisponível. O montante negociado é uma aproximação pelo fecho ajustado vezes o volume.</p>
 <p><b>Rentabilidade</b> · A tabela abre em YTD. Escolhe o prazo no cabeçalho e clica no valor para ver os dez períodos. A ordenação e o filtro «Rentabilidade selecionada» seguem o seletor. Combina filtros de prazos fixos em «Filtrar colunas». Os resumos setoriais, a Watch List e «Supera setor» continuam em YTD.</p><p>A Watch List abre com todas as ações marcadas. Podes ativar os filtros sem apagar as escolhas. A caixa mostra sempre a lista completa. O retorno YTD é a média simples dos retornos disponíveis no ano da referência, na moeda de cada ação, com o mesmo peso para todas. As datas das últimas cotações podem variar. A diferença compara essa média com o SPY em pontos percentuais. O sino compara decisões válidas ao carregar a página ou atualizar uma ação externa. Os avisos ficam neste navegador até serem lidos. O filtro de índice inclui a lista fixa. Limpa os filtros para voltar ao universo completo.</p>
 <p>As barras comparam o mês anterior com o atual. Passa o cursor sobre as barras para consultar as contagens por categoria. Um travessão indica dados indisponíveis. A percentagem de compra serve para ordenar. A média e o número de opiniões servem para confirmar a Compra forte. A coluna dos analistas indica a opinião mais votada no período atual. Em caso de empate, mostra cada opinião empatada. A classificação automática continua a usar a média de consenso.</p>
-<p>Potencial bruto = (alvo técnico ÷ preço − 1) × 100. Comparam-se 1, 3 e 6 meses de calendário. Os extremos usam 2, 4 e 5 sessões de cada lado, respetivamente. A rutura de retângulo usa até 40 sessões anteriores dentro da janela. O maior alvo ativo tem prioridade e os empates favorecem a janela longa. O máximo de 52 semanas é identificado separadamente quando se aplica. O ganho/risco e o potencial em ATR usam o alvo apresentado. A pontuação continua a usar 120 sessões. Um máximo anterior pode estar acima do preço mesmo em Venda. Valores negativos indicam queda. O travessão indica dados insuficientes ou ausência de alvo. Sem prazo, custos, impostos ou efeito cambial. Não há garantia de lucro.</p>
+<p>Potencial bruto = (preço alvo ÷ preço atual − 1) × 100, calculado separadamente para a formação e para a média dos analistas. Comparam-se 1, 3 e 6 meses de calendário. Os extremos usam 2, 4 e 5 sessões de cada lado, respetivamente. A rutura de retângulo usa até 40 sessões anteriores dentro da janela. O maior alvo ativo tem prioridade e os empates favorecem a janela longa. Sem alvo ativo, a coluna Preço alvo indica a direção da formação. Sinais opostos aparecem como «Mista». «Indefinida» indica uma formação sem direção confirmada. Sem formação, mostra-se a tendência de Alta ou Baixa das médias de 50 e 200 sessões. Se for lateral ou desconhecida, aparece --. A direção descreve o padrão, mesmo que a projeção já tenha sido atingida. O potencial técnico fica em --. O máximo de 52 semanas fica na sua própria coluna. O ganho/risco e o potencial em ATR usam o alvo apresentado. A pontuação continua a usar 120 sessões. Valores negativos indicam queda. O travessão indica dados insuficientes ou ausência de alvo. Sem prazo, custos, impostos ou efeito cambial. Não há garantia de lucro.</p>
 <p>Cada setor mostra até 10 ações, primeiro as de Compra forte e depois as de Compra, pela ordem indicada. Os filtros de coluna combinam-se entre si e com os restantes filtros. A ordenação escolhida muda só a apresentação das linhas. Os valores em falta ficam no fim. O limite de ganho/risco aplica-se também à Watch List e à pesquisa. Usa o valor antes do arredondamento e exclui ações sem rácio. O navegador guarda a vista, a ordem e os filtros de coluna. A vista Resumo destaca os principais indicadores. A vista Completa mostra todas as colunas. O CSV abrange todas as páginas filtradas. As ações ★ da lista fixa que passam nos filtros podem aparecer fora das dez primeiras. A seta mede lugares ganhos ou perdidos entre todas as ações analisadas do setor, incluindo entradas e saídas. A sessão de referência segue o calendário do SPY. Os totais incluem ações fora do índice. YTD mede a variação desde o último fecho do ano anterior até à última sessão comum. Cada caixa compara os fechos ajustados do ETF setorial e do SPY, que acompanha o S&amp;P 500. A diferença é expressa em pontos percentuais (p.p.). A comparação de cada ação usa a rentabilidade na sua moeda local. Seleciona uma linha para ver os indicadores.</p></details></dialog><p id=info></p><details id=qDados><summary id=qTitulo></summary><div id=qConteudo></div></details><dialog id=rent15 aria-labelledby="titulo15"><div id=conteudo15></div></dialog><dialog id=pontos17 aria-labelledby=tit17><form method=dialog><button style="float:right">Fechar ×</button></form><div id=resumo17></div></dialog><dialog id=hist14><form method=dialog><button style="float:right">Fechar ×</button></form><div id=hCorpo></div></dialog><div id=estado role=status style="margin:12px 0;line-height:1.6"></div><h2 style="margin:8px 0">Setores <button id=setores26 aria-controls="sec"></button></h2><div class=g id=sec></div>
 <button id=watch></button><small id=memoria role=status></small>
 <dialog id=ficha><form method=dialog><button>Fechar ×</button></form><div id=corpo></div></dialog>
@@ -1658,7 +1652,7 @@ function fmtYtd(x,unidade='%'){
  if(!Number.isFinite(x))return '—';
  return `<b class="${x<0?'n':x>0?'p':''}">${x>0?'+':''}${x.toFixed(2).replace('.',',')}${unidade}</b>`
 }
-$('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO · Cotações e sinais fictícios. Estatísticas históricas reais da versão 13.</b> ':'')+`S&amp;P 500 (SPY) YTD · ${fmtYtd(D.sp)}. Regras automáticas; não é aconselhamento financeiro.`;
+$('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO · Cotações e sinais fictícios. Estatísticas históricas reais da versão 13.</b> ':'')+`S&amp;P 500 (SPY) YTD · ${fmtYtd(D.sp)}. <small>Alvos 1M/3M/6M · v72</small> · Regras automáticas; não é aconselhamento financeiro.`;
 const estado=$('estado');
 estado.innerHTML='<b>'+D.analisadas+' de '+D.total+' ações analisadas</b> · Atualizado em '+e(D.gerado);
 for(const s of D.setores){const d=document.createElement('div');d.className='c';d.innerHTML=`<b>${e(s.nome)}</b><br>Setor (${e(s.etf)}) YTD · ${fmtYtd(s.ytd)}<br>S&amp;P 500 (SPY) YTD · ${fmtYtd(s.referencia)}<br>Diferença · ${fmtYtd(s.rel,' p.p.')}<br><span class="batem">${s.batem==null?'Comparação indisponível':s.batem+' ações superam o setor'}</span><br><span class="sinais"><b>Compra forte · ${s.fortes}</b><br>Compra · ${s.compras}</span>`;d.onclick=()=>mostrar(s.nome);$('sec').appendChild(d)}
@@ -2043,11 +2037,11 @@ const dicasColuna={
  formacao:'Maior alvo ativo entre 1M, 3M e 6M. O botão + permite comparar outros alvos. A pontuação usa 120 sessões.',
  apoio:'Preço-alvo médio em cada mês e votos de Compra forte + Compra sobre o total (x/y). Ordenação pela percentagem atual. O preço anterior é o último registado nesse mês. — indica dados indisponíveis.',
  rr:'Ganho até ao alvo dividido pela perda até ao stop técnico. Se for 2, o ganho potencial é o dobro da perda estimada.',
- potencial:'Variação do preço até cada alvo. A ordenação e o filtro usam o potencial técnico.',
+ potencial:'Retorno para cada alvo = (alvo ÷ preço atual − 1) × 100. A ordenação e o filtro usam o potencial técnico.',
  capGrupo:'Valor de mercado da empresa em dólares e categoria de dimensão.',
  max52:'Máximo intradiário mais alto, ajustado, das últimas 252 sessões, na moeda da ação. — indica histórico insuficiente ou indisponível.',
  preco:'Último preço de fecho disponível na moeda de cotação.',
- alvo:'Alvo técnico e preço-alvo médio dos analistas, na moeda da ação. Os prazos podem diferir. A ordenação e o filtro usam o alvo técnico.',
+ alvo:'Maior alvo técnico ativo de 1M, 3M ou 6M e, abaixo, alvo médio dos analistas, na moeda da ação. Sem alvo, mostra a direção da formação. Sem formação, mostra a tendência de Alta ou Baixa, ou --. A ordenação e o filtro usam apenas o alvo técnico numérico.',
  fin:'Resumo dos indicadores financeiros da empresa e dos alertas identificados.',
  avaliacao:'Compara o alvo médio dos analistas com o preço atual. Os limites de classificação são +15% e −15%.',
  atrPct:'Volatilidade das últimas 14 sessões. Mede a amplitude média das oscilações em percentagem do preço, incluindo saltos entre sessões.',
@@ -2059,17 +2053,33 @@ const dicasColuna={
  supera:'Indica se a ação superou o ETF do seu setor desde o início do ano.'
 };
 function padrao27(a){
- const lista=a.janelas27||[];
- return lista.find(x=>x.alvo!=null)||lista.find(x=>x.linhas.length)||lista[0]
+ const lista=(a.janelas27||[]).filter(x=>[1,3,6].includes(x.m));
+
+ let melhor=null;
+ for(const f of lista){
+  if(![1,3,6].includes(f.m)||!Number.isFinite(f.alvo)||f.alvo<=0)continue;
+  if(!melhor||f.alvo>melhor.alvo||(f.alvo===melhor.alvo&&f.m>melhor.m))melhor=f
+ }
+ return melhor||lista.find(x=>Math.abs(x.s)===1&&x.alvo==null)||lista.find(x=>x.s===0&&x.alvo==null)||lista.find(x=>x.alvo==null)
 }
 function nome27(a){
  return padrao27(a)?.nome||a.formacao
 }
+function direcao71(formacoes){
+ const sinais=new Set(formacoes.map(f=>f.s));
+ if(sinais.has(1)&&sinais.has(-1))return '↕ Mista';
+ if(sinais.has(1))return '<span class="p">↑ Altista</span>';
+ if(sinais.has(-1))return '<span class="n">↓ Baixista</span>';
+ return sinais.has(0)?'Indefinida':'--'
+}
+function semAlvo71(f){
+ return f?.s==null?'--':direcao71([f])+' · Sem alvo ativo'
+}
 function alternativas27(a){
- return new Set((a.janelas27||[]).map(x=>x.alvo).filter(Number.isFinite)).size>1
+ return (a.janelas27||[]).filter(x=>x.s!=null).length>1
 }
 function mais27(a){
- return alternativas27(a)?'<button type="button" class="mais27" aria-label="Comparar os preços-alvo de '+e(a.t)+'" title="Outras formações e preços-alvo">+</button>':''
+ return alternativas27(a)?'<button type="button" class="mais27" aria-label="Comparar as formações de '+e(a.t)+'" title="Ver todas as formações e alvos">+</button>':''
 }
 function celula27(a){
  const f=padrao27(a);
@@ -2077,16 +2087,21 @@ function celula27(a){
  return e(f.nome)+(f.linhas.length?'<small><b>'+f.m+'M</b> '+mais27(a)+'</small>':'')
 }
 function resumoAlvo27(a){
- if(a.origem==='máximo de 52 semanas')return '<span class="alvo27">Sem alvo de formação</span>';
  const f=padrao27(a);
- if(!f)return '';
- return '<span class="alvo27">'+(f.linhas.length?e(f.nome)+' · <b>'+f.m+'M</b> '+mais27(a):'Sem formação clara')+'</span>'
+ if(f?.alvo==null){
+  if(f?.s==null)return '';
+  const formas=(a.janelas27||[]).filter(x=>x.s!=null);
+  if(formas.some(x=>x.s===1)&&formas.some(x=>x.s===-1)){
+   return '<span class="alvo27"><b>'+formas.filter(x=>x.s).map(x=>e(x.nome)+' · '+x.m+'M').join('<br>')+'</b> '+mais27(a)+'</span>'
+  }
+ }
+ return '<span class="alvo27"><b>'+e(f.nome)+' · '+f.m+'M</b> '+mais27(a)+'</span>'
 }
 function comparar27(a){
  const lista=a.janelas27||[];
  const op=$('opcoes27');
  op.innerHTML='<h2>'+e(a.t)+' · Formações e alvos</h2><p>Fecho de '+e(a.data)+' · '+num(a.preco)+' '+e(a.moeda)+'</p>'+
- [1,3,6].map(m=>'<h3>'+m+'M</h3>'+lista.map((x,i)=>x.m!==m?'':`<div class="item27"><div>${e(x.nome)}${x.alvo!=null&&x.alvo===a.alvo?'<small>Maior alvo</small>':''}</div><div>${x.alvo==null?(x.linhas.length?'Sem alvo ativo':'—'):'<b>'+num(x.alvo)+' '+e(a.moeda)+'</b><br>'+pct(100*(x.alvo/a.preco-1))}</div><button data-form="${i}">Ver gráfico</button></div>`).join('')).join('')+
+ [1,3,6].map(m=>'<h3>'+m+'M</h3>'+lista.map((x,i)=>x.m!==m?'':`<div class="item27"><div><b>${e(x.nome)}</b>${x.alvo!=null&&x.alvo===a.alvo?'<small>Maior alvo</small>':''}</div><div>${x.alvo==null?(semAlvo71(x)):'<b>'+num(x.alvo)+' '+e(a.moeda)+'</b><br>'+pct(100*(x.alvo/a.preco-1))}</div><button data-form="${i}">Ver gráfico</button></div>`).join('')).join('')+
  '<p>O maior alvo é a projeção mais alta. A probabilidade de atingir esse preço não foi estimada. A pontuação mantém a regra de 120 sessões.</p>';
  for(const b of op.querySelectorAll('button'))b.onclick=()=>{
   $('comparar27').close();a.escolha27=+b.dataset.form;detalhe(a.t)
@@ -2101,18 +2116,31 @@ function indicador27(a,meses,selecao){
  const box=$('formGraf27');
  if(!f){box.textContent='Sem análise para este período.';return {linhas:[],alvo:null}}
  const titulo=meses===m?m+'M':'Últimos 6M';
- box.innerHTML='<strong>'+titulo+' · '+e(f.nome)+'</strong><span>'+(f.alvo!=null?'Alvo '+num(f.alvo)+' '+e(a.moeda)+' · '+pct((f.alvo/a.preco-1)*100):'Sem alvo ativo')+'</span>'+
+ box.innerHTML='<strong>'+titulo+' · '+e(f.nome)+'</strong><span>'+(f.alvo!=null?'Alvo '+num(f.alvo)+' '+e(a.moeda)+' · '+pct((f.alvo/a.preco-1)*100):semAlvo71(f))+'</span>'+
  (grupo.length>1?'<select aria-label="Formação nesta janela" id="escolher27">'+grupo.map(x=>'<option value="'+lista.indexOf(x)+'" '+(x===f?'selected':'')+'>'+e(x.nome)+'</option>').join('')+'</select>':'')+
  '<button id="ver27">Comparar 1M · 3M · 6M</button>';
  $('ver27').onclick=()=>comparar27(a);
  return f
 }
+function tendencia72(a){
+ if(a.tendencia==='Alta')return '<span class="p">↑ Alta</span>';
+ if(a.tendencia==='Baixa')return '<span class="n">↓ Baixa</span>';
+ return '--'
+}
+function semProjecao72(a){
+ return (a.janelas27||[]).some(x=>x.s!=null)?direcao71(a.janelas27):tendencia72(a)
+}
 function parAlvos(a,percentagem){
- const fmt=percentagem?pct:num;
- const tec=percentagem?a.potencial:a.alvo;
- const consenso=percentagem?a.upsideAnalistas:a.alvoA;
- const origem=a.alvo?a.origem||'Alvo técnico':'Sem alvo técnico';
- return '<div class="parAlvos"><div title="'+e(origem)+'"><small>'+(a.origem==='máximo de 52 semanas'?'Máx. 52 sem.':'Técnico')+'</small><strong>'+fmt(tec)+'</strong>'+(percentagem?'':resumoAlvo27(a))+'</div><div title="Preço-alvo médio dos analistas"><small>Analistas</small>'+fmt(consenso)+'</div></div>'
+ const f=padrao27(a);
+ const mostrar=alvo=>{
+  if(!Number.isFinite(alvo)||alvo<=0)return '--';
+  if(!percentagem)return num(alvo);
+  return Number.isFinite(a.preco)&&a.preco>0?pct(100*(alvo/a.preco-1)):'--'
+ };
+ const semAlvo=f?.alvo==null;
+ const tecnico=semAlvo&&!percentagem?semProjecao72(a):mostrar(f?.alvo);
+ const origem=!semAlvo?f.nome+' · '+f.m+'M':f?.s!=null?'Direção da formação sem preço alvo ativo. A projeção pode já ter sido atingida.':'Sem formação. A tendência usa as médias de 50 e 200 sessões. Sem preço alvo técnico.';
+ return '<div class="parAlvos"><div title="'+e(origem)+'"><small>'+(semAlvo&&f?.s==null&&!percentagem?'Tendência':'Técnico')+'</small><strong>'+tecnico+'</strong>'+(percentagem?'':resumoAlvo27(a))+'</div><div title="Preço-alvo médio dos analistas"><small>Analistas</small>'+mostrar(a.alvoA)+'</div></div>'
 }
 function cabecalhos(){
  const botao=k=>{
@@ -2586,7 +2614,7 @@ function detalhe(t){
  <div id=formGraf27></div><small id="aviso25" role="status"></small><small id="intervalo20"></small><div id=leitura></div><div id=precoGraf></div>
  <label>Indicador <select id=indicador>${['MACD e sinal','RSI 14','Estocástico K e D','Volume (milhões)','OBV (milhões)','PPO 10−30 (%)','Momento 10'].map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')}</select></label>
  <div id=indicGraf></div><section id="interpretacao21" aria-label="Interpretação do indicador" style="padding:12px 16px;background:#f6f9fb;border-left:4px solid #176a70;border-radius:6px;color:#183745"></section><p>Passa o cursor para consultar uma sessão. Clica no preço ou nas barras dos analistas para ver a empresa e as notícias. As linhas a roxo mostram a formação da janela indicada. Acima de seis meses, a análise destaca os últimos seis meses.</p>
- ${justificacao(a)}<div class="nota"><b>Referência da tabela · ${e(a.origem)}</b> · ${num(a.alvo)} ${e(a.moeda)} · ${pct(a.potencial)}
+ ${justificacao(a)}<div class="nota"><b>Referência da tabela · ${e(a.origem)}</b> · ${a.alvo==null?semProjecao72(a):num(a.alvo)+' '+e(a.moeda)+' · '+pct(a.potencial)}
  <p>Stop técnico ${num(a.stop)} ${a.stop?a.moeda:''} · Ganho/risco ${num(a.rr)} · Alvo médio dos analistas ${num(a.alvoA)} ${a.alvoA?a.moeda:''}</p></div>
  <table><thead><tr><th>Indicador<th>Última sessão<th>Sinal</tr></thead><tbody>${a.ind.map(i=>`<tr><td>${i[0]}<td>${i[1]}<td class=${i[2]<0?'n':'p'}>${i[2]>0?'Favorável':i[2]<0?'Desfavorável':'Neutro'}</tr>`).join('')}</tbody></table>
  ${D.demo?'':'<p><a target=_blank rel=noopener href="https://finance.yahoo.com/quote/'+encodeURIComponent(t)+'/analysis/">Consultar analistas</a></p>'}`);
