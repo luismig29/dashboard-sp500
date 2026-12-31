@@ -1664,7 +1664,11 @@ button[aria-pressed=true]{background:#007867}#tab tbody tr:hover{background:#f0f
 .opcoes26 button,.navega26 button,#setores26{background:white;color:#153d52;border:1px solid #b6ccd3;padding:6px 10px;margin:0}
 .opcoes26 button[aria-pressed=true]{background:#143e55;color:white}
 .navega26{justify-content:center;margin:8px 0}.navega26:empty{display:none}.navega26 button:disabled{opacity:.45;cursor:default}
-#sec[hidden]{display:none}#setores26{font-size:13px;margin-left:8px}
+#sec[hidden]{display:none}
+#sec>[aria-pressed=true]{outline:3px solid #087c70;outline-offset:2px;box-shadow:0 0 0 2px white}
+#sec>[aria-pressed=true]>b:first-child:before{content:"✓ ";font-weight:900}
+#sec>*:focus-visible{box-shadow:inset 0 0 0 3px #f6ad31}
+#sec{gap:14px;margin:6px 5px 12px}#setores26{font-size:13px;margin-left:8px}
 #tab.res26 tr>:is(:nth-child(7),:nth-child(16),:nth-child(17),:nth-child(18),:nth-child(19),:nth-child(20),:nth-child(21),:nth-child(22)){display:none}
 #tab.res26 .analiseVotos svg{display:none}
 #tab.res26 .analiseVotos .apoio{display:block;margin-bottom:3px}
@@ -1952,10 +1956,10 @@ function fmtYtd(x,unidade='%'){
  if(!Number.isFinite(x))return '—';
  return `<b class="${x<0?'n':x>0?'p':''}">${x>0?'+':''}${x.toFixed(2).replace('.',',')}${unidade}</b>`
 }
-$('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO · Cotações e sinais fictícios. Estatísticas históricas reais da versão 13.</b> ':'')+`S&amp;P 500 (SPY) YTD · ${fmtYtd(D.sp)}. <small>Alvos 1M/3M/6M · v75</small> · Regras automáticas; não é aconselhamento financeiro.`;
+$('info').innerHTML=(D.demo?'<b class=n>DEMONSTRAÇÃO · Cotações e sinais fictícios. Estatísticas históricas reais da versão 13.</b> ':'')+`S&amp;P 500 (SPY) YTD · ${fmtYtd(D.sp)}. <small>Alvos 1M/3M/6M · v82</small> · Regras automáticas; não é aconselhamento financeiro.`;
 const estado=$('estado');
-estado.innerHTML='<b>'+D.analisadas+' de '+D.total+' com sinal completo</b> · '+D.acoes.filter(a=>a.parcial76).length+' com análise parcial · Gerado em '+e(D.gerado)+(D.ncache75?' · <b>'+D.ncache75+' sinais com fecho em cache</b>':'');
-for(const s of D.setores){const d=document.createElement('div');d.className='c';d.innerHTML=`<b>${e(s.nome)}</b><br>Setor (${e(s.etf)}) YTD · ${fmtYtd(s.ytd)}<br>S&amp;P 500 (SPY) YTD · ${fmtYtd(s.referencia)}<br>Diferença · ${fmtYtd(s.rel,' p.p.')}<br><span class="batem">${s.batem==null?'Comparação indisponível':s.batem+' ações superam o setor'}</span><br><span class="sinais"><b>Compra forte · ${s.fortes}</b><br>Compra · ${s.compras}</span>`;d.onclick=()=>mostrar(s.nome);$('sec').appendChild(d)}
+estado.innerHTML='<b>'+D.analisadas+' de '+D.total+' com sinal completo</b> · '+D.parciais81+' com análise parcial · Gerado em '+e(D.gerado)+(D.ncache75?' · <b>'+D.ncache75+' sinais com fecho em cache</b>':'');
+for(const s of D.setores){const d=document.createElement('div');d.className='c';d.setAttribute('role','button');d.tabIndex=0;d.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();d.click()}};d.innerHTML=`<b>${e(s.nome)}</b><br>Setor (${e(s.etf)}) YTD · ${fmtYtd(s.ytd)}<br>S&amp;P 500 (SPY) YTD · ${fmtYtd(s.referencia)}<br>Diferença · ${fmtYtd(s.rel,' p.p.')}<br><span class="batem">${s.batem==null?'Comparação indisponível':s.batem+' ações superam o setor'}</span><br><span class="sinais"><b>Compra forte · ${s.fortes}</b><br>Compra · ${s.compras}</span>`;d.onclick=()=>mostrar(s.nome);$('sec').appendChild(d)}
 const setoresPT={'Information Technology':'Tecnologia','Energy':'Energia','Materials':'Materiais','Industrials':'Indústria','Consumer Discretionary':'Consumo discricionário','Consumer Staples':'Consumo básico','Health Care':'Saúde','Financials':'Finanças','Communication Services':'Comunicações','Utilities':'Serviços públicos','Real Estate':'Imobiliário'};
 setoresPT.Outro='Sem setor identificado';
 const cores=Object.fromEntries(Object.keys(setoresPT).map((k,i)=>[k,['#335ac7','#b85b08','#8d45af','#53647a','#ba367a','#648016','#007f73','#1476a9','#704acb','#9a7500','#9b4430','#657888'][i]]));
@@ -1963,7 +1967,7 @@ D.setores.forEach((s,i)=>{const c=$('sec').children[i];if(c.style)c.style.border
 $('watch').innerHTML='<b>☑ Watch List</b><br>A carregar ações…';
 $('minhas79').textContent='Minhas ações · A carregar…';
 $('minhas79').onclick=()=>{D.pedido='minhas79'};
-$('sec').prepend($('watch'),$('minhas79'));
+$('sec').prepend($('minhas79'),$('watch'));
 $('watch').onclick=()=>{D.pedido='watch'};
 
 $('tit').textContent='A carregar ações…';
@@ -2040,7 +2044,7 @@ function qualidade14(){
  $('qConteudo').innerHTML='<div class="grid14">'+metricas.map(([k,n])=>'<div><small>'+k+'</small><strong>'+n.toLocaleString('pt-PT')+'</strong></div>').join('')+'</div><p>Os sinais exigem pelo menos 210 sessões e indicadores válidos. Um fecho recuperado da cache só é aceite para a sessão de referência da bolsa. A data é indicada na tabela. Estes fechos não geram novos alertas. Fechos anteriores ficam excluídos. Um feriado local pode afetar a comparação. As contagens excluem pesquisas externas.</p>'+
  pend.map(a=>'<div><b>'+e(a.t)+'</b> · '+e(a.data)+' · '+e(a.problema||a.alertaFX)+'</div>').join('')+
  (D.avisos||[]).map(s=>'<p>'+e(s)+'</p>').join('')+
- '<small>Versão 80 · As estatísticas históricas são fixas. O arquivo local regista cada execução bem-sucedida.</small>';
+ '<small>Versão 82 · As estatísticas históricas são fixas. O arquivo local regista cada execução bem-sucedida.</small>';
 }
 qualidade14();
 
@@ -2125,14 +2129,25 @@ try{
  }
 }catch{avisoLocal()}
 const chave79='sp500.minhas.v1.'+ambienteWatch;
-const minhas79=new Set();
+const carteira82=['NVDA','MU','IMMR','TSM'];
+const minhas79=new Set(carteira82);
 try{
- const guardadas=JSON.parse(localStorage.getItem(chave79)||'[]');
- if(Array.isArray(guardadas))for(const t of guardadas)if(typeof t==='string'&&t)minhas79.add(t)
+ const marca82='sp500.minhas.inicial82.'+ambienteWatch;
+ const anterior=localStorage.getItem(chave79);
+ const guardadas=JSON.parse(anterior||'[]');
+ if(Array.isArray(guardadas)){
+  const inicial=anterior===null||localStorage.getItem(marca82)!=='1';
+  if(!inicial)minhas79.clear();
+  for(const t of guardadas)if(typeof t==='string'&&t)minhas79.add(t);
+  if(inicial){
+   localStorage.setItem(chave79,JSON.stringify([...minhas79]));
+   localStorage.setItem(marca82,'1')
+  }
+ }
 }catch{avisoLocal()}
 function listaPessoal79(id){return id==='watch'?watch:id==='minhas79'?minhas79:null}
 function contador(){
- cartao79('watch','☑ Watch List',watch);
+ cartao79('watch','Watch List',watch);
  cartao79('minhas79','Minhas ações',minhas79)
 }
 function cartao79(id,nome,conjunto){
@@ -2692,7 +2707,7 @@ function setores26(fechado){
  $('setores26').setAttribute('aria-expanded',String(!fechado))
 }
 $('setores26').onclick=()=>setores26(!$('sec').hidden);
-setores26(window.innerWidth<750);
+setores26(false);
 $('ord26').innerHTML='<option value="">Ordem inicial</option>'+colunas.filter(c=>!c[0].startsWith('ret_')).map(c=>'<option value="'+c[0]+'">'+e(c[1])+'</option>').join('');
 $('ord26').onchange=()=>{const k=$('ord26').value;criterios=[];if(k)ordenarPor(k);else{guardarVista();render()}};
 $('inv26').onclick=()=>{if(criterios.length)ordenarPor(criterios[0].k)};
@@ -2719,6 +2734,7 @@ function render(pagina=0){
  const q=termoBusca($('pesquisaAcoes77').value)||normalizarBusca($('pesquisaAcoes77').value);
  const emSetor=!!setoresPT[modo]&&!q;
  const pessoal79=listaPessoal79(modo),emLista79=!!pessoal79&&!q;
+ D.setores.forEach((s,i)=>$('sec').children[i+2].setAttribute('aria-pressed',String(!q&&modo===s.nome)));
  const emWatch=modo==='watch'&&!q;
  $('minhas79').setAttribute('aria-pressed',String(modo==='minhas79'&&!q));
  $('watch').setAttribute?.('aria-pressed',String(emWatch));
@@ -2744,7 +2760,7 @@ function render(pagina=0){
  $('tit').textContent=(q?'Pesquisa':({watch:'Watch List',minhas79:'Minhas ações',lista:'★ Lista fixa',sel:'Compra forte, compra e lista fixa',todos:'Todas as ações'}[modo]||setoresPT[modo]))+' · '+l.length+(emLista79?' de '+D.acoes.filter(a=>pessoal79.has(a.t)).length:'')+(minimoGR?' · G/R '+(minimoGR===1?'> 1':minimoGR===2?'≥ 2':'≥ 1,5'):'');
  if($('det').dataset)$('det').dataset.ativo='';
  $('det').innerHTML='';
- $('tab').innerHTML=l.length?'<table><colgroup><col style="width:2%"><col style="width:3%"><col style="width:7%"><col style="width:5.8%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:10%"><col style="width:3%"><col style="width:4%"><col style="width:4.2%"><col style="width:5%"><col style="width:6%"><col style="width:8%"><col style="width:6%"><col style="width:5%"><col style="width:5%"><col style="width:3%"><col style="width:4%"><col style="width:4%"><col style="width:3%"><col style="width:4%"></colgroup><thead><tr><th title="Marca ou desmarca a caixa para adicionar ou retirar a ação da Watch List.">☑</th>'+cabecalhos()+'</tr></thead><tbody>'+visiveis26.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='nasdaq100'?'Nasdaq-100':a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):a.externa?' · Yahoo Finance':a.adicional?' · Análise adicional':' · Lista fixa'}</small>${a.externa?'<small>Externa · '+e(a.data)+'</small>':''}<td><b class="sinal26 d${ordem.indexOf(a.decisao)}">${a.parcial76?'Análise parcial':a.decisao}</b>${a.problema?'<small class=n>'+e(a.problema)+' · '+e(a.data)+'</small>':''}${prazo(a)}${a.cache75&&a.serie?'<small title="Fecho recuperado da cache">Cache · '+e(a.data)+'</small>':''}<td>${a.serie?'<button class="p14" title="Análise técnica · Ver pontos obtidos e em falta">'+estadoAcao(a)+'</button>':'—'}<td>${botao18(a)}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${barras(a)}<td>${num(a.rr)}<td class="campoCap">${capital(a)}<td title="${a.max52==null?'Sem 252 sessões disponíveis':e(a.moeda)+(a.dist52==null?'':' · Distância ao máximo '+num(a.dist52)+'%')}"><b class="max67">${num(a.max52)}</b>${a.max52!=null?' <span class="iso67">'+e(a.moeda)+'</span>':''}<td>${num(a.preco)} ${a.moeda}<td>${cel15(a)}<td>${parAlvos(a,false)}<td>${parAlvos(a,true)}<td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${a.avaliacao==='Subvalorizada'?'Subvaloriz.':e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${volumeDiario(a)}<td>${pp14(a.fr3)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':emLista79?(pessoal79.size?'Nenhuma ação marcada corresponde aos filtros. Usa «Limpar filtros» para ver a lista completa.':modo==='minhas79'?'Pesquisa uma empresa ou abre a Watch List e seleciona «+ Minhas ações» junto ao símbolo.':'Marca uma ação em Todas as ações para a veres aqui.'):'Sem resultados.';
+ $('tab').innerHTML=l.length?'<table><colgroup><col style="width:2%"><col style="width:3%"><col style="width:7%"><col style="width:5.8%"><col style="width:5%"><col style="width:5%"><col style="width:4%"><col style="width:10%"><col style="width:3%"><col style="width:4%"><col style="width:4.2%"><col style="width:5%"><col style="width:6%"><col style="width:8%"><col style="width:6%"><col style="width:5%"><col style="width:5%"><col style="width:3%"><col style="width:4%"><col style="width:4%"><col style="width:3%"><col style="width:4%"></colgroup><thead><tr><th title="Marca ou desmarca a caixa para adicionar ou retirar a ação da Watch List.">☑</th>'+cabecalhos()+'</tr></thead><tbody>'+visiveis26.map(a=>`<tr class="${a.decisao==='Venda'?'venda':''}" style="--cor:${cores[a.setor]||'#657888'}" data-t="${e(a.t)}"><td><input type=checkbox aria-label="Watch List ${e(a.t)}" ${watch.has(a.t)?'checked':''}><td>${posicao(a)}<td><b>${a.lista?'<span class=fav>★</span> ':''}${e(a.t)}</b><small>${e(setoresPT[a.setor]||a.setor)}</small><small class="empresa" title="${e(a.nome)}">${e(a.nome)}${a.indice?' · '+(typeof a.origemIndice==='number'?'S&amp;P '+a.origemIndice:a.origemIndice==='nasdaq100'?'Nasdaq-100':a.origemIndice==='ftse100'?'FTSE 100':a.origemIndice==='msci'?'MSCI World':e(a.origemIndice)):a.externa?' · Yahoo Finance':a.adicional?' · Análise adicional':' · Lista fixa'}</small>${a.externa?'<small>Externa · '+e(a.data)+'</small>':''}<td><b class="sinal26 d${ordem.indexOf(a.decisao)}">${a.parcial76?'Análise parcial':a.decisao}</b>${a.problema?'<small class=n>'+e(a.problema)+' · '+e(a.data)+'</small>':''}${prazo(a)}${a.cache75&&a.serie?'<small title="Fecho recuperado da cache">Cache · '+e(a.data)+'</small>':''}<td>${a.serie?'<button class="p14" title="Análise técnica · Ver pontos obtidos e em falta">'+estadoAcao(a)+'</button>':'—'}<td>${botao18(a)}<td>${e(a.tendencia)} ${a.serie?'<small>'+pts(({Alta:2,Baixa:-2,Lateral:0})[a.tendencia])+' pts</small>':''}<td>${barras(a)}<td>${num(a.rr)}<td class="campoCap">${capital(a)}<td title="${a.max52==null?'Sem 252 sessões disponíveis':e(a.moeda)+(a.dist52==null?'':' · Distância ao máximo '+num(a.dist52)+'%')}"><b class="max67">${num(a.max52)}</b>${a.max52!=null?' <span class="iso67">'+e(a.moeda)+'</span>':''}<td>${num(a.preco)} ${a.moeda}<td>${cel15(a)}<td>${parAlvos(a,false)}<td>${parAlvos(a,true)}<td class="campoFin">${etiqueta(a)}<td><b class="${a.avaliacao==='Subvalorizada'?'p':a.avaliacao==='Sobrevalorizada'?'n':''}">${a.avaliacao==='Subvalorizada'?'Subvaloriz.':e(a.avaliacao||'Sem dados')}</b><small>${a.upsideAnalistas!=null?'Consenso '+pct(a.upsideAnalistas):''}</small><td>${a.atrPct==null?'—':num(a.atrPct)+'%'}<td>${num(a.ajustado)}<td>${volumeDiario(a)}<td>${pp14(a.fr3)}<td>${a.supera==null?'—':a.supera?'Sim':'Não'}</tr>`).join('')+'</tbody></table>':emLista79?(pessoal79.size?'Nenhuma ação marcada corresponde aos filtros. Usa «Limpar filtros» para ver a lista completa.':modo==='minhas79'?'A tua lista ainda está vazia. Abre a Watch List ou pesquisa uma empresa e seleciona «+ Minhas ações» junto ao símbolo.':'Marca uma ação em Todas as ações para a veres aqui.'):'Sem resultados.';
  if(emLista79){
   for(const t of pessoal79)if(!D.acoes.some(a=>a.t===t)){
    const b=document.createElement('button');b.textContent=t+' · Fora da análise · Remover';b.onclick=()=>modo==='minhas79'?marcarMinha79(t,false):marcar(t,false);$('tab').appendChild(b)
@@ -3644,7 +3660,7 @@ $('sino').onclick=abrirAvisos;
 $('avisosWatch').onclose=()=>{$('listaAvisos').textContent=''};
 atualizarAvisos();
 contador();
-$('pesquisaAcoes77').value='';modo=D.pedido||'watch';filtrar();</script>"""
+$('pesquisaAcoes77').value='';modo=D.pedido||'minhas79';filtrar();</script>"""
 
 def comparar_ytd(setor, spy):
     """Fechos ajustados desde a última sessão do ano anterior até à última sessão comum."""
@@ -3868,7 +3884,7 @@ def pontos_mercado(s,v,n,x):
     return dict(linhas=linhas,hist=[[str(i),int(j)] for i,j in total.iloc[199:].tail(365).items()])
 
 import sqlite3, threading
-PRIORIDADE=set(WATCH80) | set(os.getenv("WATCHLIST","").upper().replace(","," ").split())
+PRIORIDADE=set(WATCH80) | {"IMMR"} | set(os.getenv("WATCHLIST","").upper().replace(","," ").split())
 _lock25=threading.Lock()
 def banco25():
     LOCAL.mkdir(exist_ok=True,parents=True)
@@ -4270,7 +4286,7 @@ def main():
     out = RAIZ/("dashboard_demo.html" if DEMO else "dashboard.html")
     sessao,dataAnterior,rankingAnterior=comparar_sessoes(out,px,acoes)
     if spy is None:sessao,dataAnterior,rankingAnterior=None,None,[]
-    dados.update(versao=26,watch80=WATCH80,ncache75=ncache,spyPico69=topo69(spy,"SPY"),mercado=estado25(sessao,series25),servico25=os.getenv("HISTORICO_URL","").rstrip("/"),avisos=avisos,cache=sorted(CACHE))
+    dados.update(versao=26,parciais81=sum(bool(a.get("parcial76")) for a in pendentes),watch80=WATCH80,ncache75=ncache,spyPico69=topo69(spy,"SPY"),mercado=estado25(sessao,series25),servico25=os.getenv("HISTORICO_URL","").rstrip("/"),avisos=avisos,cache=sorted(CACHE))
     def serializar(obj):
         return json.dumps(obj, default=float, separators=(",",":"),allow_nan=False).replace("<","\\u003c")
     calendarios, blocos = {}, []
